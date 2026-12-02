@@ -1,0 +1,33 @@
+{
+  "hostname": "devboxd",
+  "state_dir": "/var/lib/devboxd/tsnet",
+  "https": true,
+  "allowed_users": ["thomwiggers@github"],
+  "tailscale": {
+    "oauth_client_id": "kXXXXXXXXXXX11CNTRL",
+    "oauth_client_secret_file": "/run/credentials/devboxd.service/ts-oauth-secret",
+    "tags": ["tag:devbox"],
+    "service_tags": ["tag:devboxd"],
+    "ssh": true,
+    "delete_devices": true
+  },
+  "github": { "token_file": "/run/credentials/devboxd.service/gh-token" },
+  "claude": { "token_file": "/run/credentials/devboxd.service/claude-token" },
+  "user": "thom",
+  "hosts": [
+    {
+      "name": "local",
+      "url": "unix:///var/lib/incus/unix.socket",
+      "profile": "devbox"
+    },
+    {
+      "name": "nuc",
+      "url": "https://nuc.example.ts.net:8443",
+      "client_cert": "/var/lib/devboxd/client.crt",
+      "client_key": "/var/lib/devboxd/client.key",
+      "server_cert": "/var/lib/devboxd/nuc.crt",
+      "profile": "devbox",
+      "image": { "server": "https://images.linuxcontainers.org", "protocol": "simplestreams", "alias": "debian/13/cloud" }
+    }
+  ]
+}

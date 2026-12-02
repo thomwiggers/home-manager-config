@@ -23,12 +23,14 @@ Commit directly to `main`; stage specific files.
 | `machines/<hostname -s>` | the machine's role; written and committed by `bootstrap.sh` |
 | `bootstrap.sh [role]` (or `curl … | sh`) | Nix (or nix-user-chroot for `chroot`), the Cachix binary cache (multi-user installs), age key, clone to `~/.config/home-manager`, switch, register machine, login shell |
 | `secrets/recipient.txt` | age recipient for new secrets |
+| `devboxd/` | Go web service (tailnet-only) that creates Incus containers provisioned by `bootstrap.sh`; `packages.<system>.devboxd`; see its README |
 
 ## Commands
 
 - `nix build '.#homeConfigurations."thom@linux".activationPackage'` - build without activating (never `switch` from a session)
 - `nix flake check` - builds every role native to this machine
 - `nix fmt` - format with nixfmt-tree
+- `cd devboxd && go test ./...` - devboxd tests; after changing Go deps, update `vendorHash` in `devboxd/package.nix` (build, copy the `got:` hash). Keep `go` in `go.mod` at or below nixpkgs' Go
 - Add `--extra-experimental-features 'nix-command flakes'` if Nix complains; nix needs the daemon socket, so run it outside the Bash sandbox if blocked
 - Quote flake refs in zsh: `'.#thom@darwin'` (EXTENDED_GLOB makes `#` a glob)
 
