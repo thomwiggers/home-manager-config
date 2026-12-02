@@ -12,8 +12,6 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
-	"tailscale.com/client/tailscale/apitype"
-	"tailscale.com/tailcfg"
 )
 
 func testConfig(t *testing.T) *Config {
@@ -25,20 +23,33 @@ func testConfig(t *testing.T) *Config {
 	return cfg
 }
 
+func testService(t *testing.T, who fakeWhoIs) *service {
+	t.Helper()
+	tokens, err := openTokenStore(filepath.Join(t.TempDir(), "tokens.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newService(testConfig(t), who, tokens)
+}
+
 func TestExampleConfig(t *testing.T) {
 	cfg := testConfig(t)
-	if len(cfg.Hosts) != 2 || cfg.Image.Alias != "ubuntu/24.04/cloud" {
+	if len(cfg.Hosts) != 2 || len(cfg.Images) != 2 || cfg.Images[1].Server != "https://images.linuxcontainers.org" {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 }
 
 func TestConfigRejects(t *testing.T) {
+	ts := `"tailscale":{"oauth_client_id":"x","oauth_client_secret_file":"/x","tags":["tag:a"]}`
+	host := `{"name":"a","url":"unix:///x","profiles":["p"]}`
 	for name, body := range map[string]string{
 		"unknown field": `{"allowed_users":["a@b"],"bogus":1}`,
-		"no users":      `{"tailscale":{"oauth_client_id":"x","oauth_client_secret_file":"/x","tags":["tag:a"]},"hosts":[{"name":"a","url":"unix:///x","profile":"p"}]}`,
-		"bad tag":       `{"allowed_users":["a@b"],"tailscale":{"oauth_client_id":"x","oauth_client_secret_file":"/x","tags":["devbox"]},"hosts":[{"name":"a","url":"unix:///x","profile":"p"}]}`,
-		"https no cert": `{"allowed_users":["a@b"],"tailscale":{"oauth_client_id":"x","oauth_client_secret_file":"/x","tags":["tag:a"]},"hosts":[{"name":"a","url":"https://x:8443","profile":"p"}]}`,
-		"dup host":      `{"allowed_users":["a@b"],"tailscale":{"oauth_client_id":"x","oauth_client_secret_file":"/x","tags":["tag:a"]},"hosts":[{"name":"a","url":"unix:///x","profile":"p"},{"name":"a","url":"unix:///x","profile":"p"}]}`,
+		"no users":      `{` + ts + `,"hosts":[` + host + `]}`,
+		"bad tag":       `{"allowed_users":["a@b"],"tailscale":{"oauth_client_id":"x","oauth_client_secret_file":"/x","tags":["devbox"]},"hosts":[` + host + `]}`,
+		"https no cert": `{"allowed_users":["a@b"],` + ts + `,"hosts":[{"name":"a","url":"https://x:8443","profiles":["p"]}]}`,
+		"no profiles":   `{"allowed_users":["a@b"],` + ts + `,"hosts":[{"name":"a","url":"unix:///x"}]}`,
+		"dup host":      `{"allowed_users":["a@b"],` + ts + `,"hosts":[` + host + `,` + host + `]}`,
+		"bad perm":      `{"allowed_users":["a@b"],` + ts + `,"github":{"app_id":"1","private_key_file":"/k","permissions":{"contents":"all"}},"hosts":[` + host + `]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := filepath.Join(t.TempDir(), "c.json")
@@ -50,10 +61,9 @@ func TestConfigRejects(t *testing.T) {
 	}
 }
 
-func TestUserData(t *testing.T) {
-	cfg := testConfig(t)
-	cfg.BootstrapURL = "https://example.com/it's.sh"
-	ud, err := userData(cfg, "https://devboxd.example.ts.net")
+func renderUserData(t *testing.T, cfg *Config, opts userDataOpts) (string, map[string]string) {
+	t.Helper()
+	ud, err := userData(cfg, "https://devboxd.example.ts.net", opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,13 +80,20 @@ func TestUserData(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(ud), &doc); err != nil {
 		t.Fatal(err)
 	}
+	if doc.Users[0]["name"] != "thom" || doc.Runcmd[0][0] != "/usr/local/sbin/devbox-provision" {
+		t.Fatalf("unexpected user-data:\n%s", ud)
+	}
 	files := map[string]string{}
 	for _, f := range doc.WriteFiles {
 		files[f.Path] = f.Content
 	}
-	if doc.Users[0]["name"] != "thom" || doc.Runcmd[0][0] != "/usr/local/sbin/devbox-provision" {
-		t.Fatalf("unexpected user-data:\n%s", ud)
-	}
+	return ud, files
+}
+
+func TestUserData(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.BootstrapURL = "https://example.com/it's.sh"
+	ud, files := renderUserData(t, cfg, userDataOpts{SSH: true, GitHub: true})
 	if got := files["/etc/devbox.env"]; got != "DEVBOX_USER=thom\nDEVBOXD_URL=https://devboxd.example.ts.net\n" {
 		t.Errorf("devbox.env: %q", got)
 	}
@@ -85,8 +102,9 @@ func TestUserData(t *testing.T) {
 		`'https://example.com/it'\''s.sh'`,
 		`--hostname="$(hostname -s)" '--ssh'`,
 		"THOM_NO_SECRETS=1",
-		"status ready",
+		`"$DEVBOXD_URL/v1/register"`,
 		"systemctl start devbox-gh-token.service",
+		"status ready",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("script lacks %q", want)
@@ -96,22 +114,28 @@ func TestUserData(t *testing.T) {
 		t.Error("user-data contains an auth key")
 	}
 
+	_, files2 := renderUserData(t, cfg, userDataOpts{})
+	s2 := files2["/usr/local/sbin/devbox-provision"]
+	if strings.Contains(s2, "--ssh") || strings.Contains(s2, "devbox-gh-token.service") {
+		t.Error("SSH or GitHub timer without the options")
+	}
+
 	sc, err := exec.LookPath("shellcheck")
 	if err != nil {
 		t.Skip("shellcheck not installed")
 	}
-	for _, name := range []string{"/usr/local/sbin/devbox-provision", "/usr/local/sbin/devbox-gh-token"} {
-		p := filepath.Join(t.TempDir(), filepath.Base(name))
-		os.WriteFile(p, []byte(files[name]), 0o755)
+	for i, script := range []string{script, s2, files["/usr/local/sbin/devbox-gh-token"]} {
+		p := filepath.Join(t.TempDir(), "s.sh")
+		os.WriteFile(p, []byte(script), 0o755)
 		if out, err := exec.Command(sc, p).CombinedOutput(); err != nil {
-			t.Errorf("shellcheck %s:\n%s", name, out)
+			t.Errorf("shellcheck of script %d:\n%s", i, out)
 		}
 	}
 }
 
-type fakeWhoIs map[string]*apitype.WhoIsResponse
+type fakeWhoIs map[string]*whoIsResponse
 
-func (f fakeWhoIs) WhoIs(_ context.Context, addr string) (*apitype.WhoIsResponse, error) {
+func (f fakeWhoIs) WhoIs(_ context.Context, addr string) (*whoIsResponse, error) {
 	host, _, _ := strings.Cut(addr, ":")
 	if r, ok := f[host]; ok {
 		return r, nil
@@ -119,19 +143,18 @@ func (f fakeWhoIs) WhoIs(_ context.Context, addr string) (*apitype.WhoIsResponse
 	return nil, errors.New("not found")
 }
 
-func who(login string, tags ...string) *apitype.WhoIsResponse {
-	return &apitype.WhoIsResponse{
-		Node:        &tailcfg.Node{Name: "n.", Tags: tags},
-		UserProfile: &tailcfg.UserProfile{LoginName: login},
-	}
+func who(login, node string, tags ...string) *whoIsResponse {
+	w := &whoIsResponse{}
+	w.Node.StableID, w.Node.Name, w.Node.Tags = node, node+".example.ts.net.", tags
+	w.UserProfile.LoginName = login
+	return w
 }
 
 func TestAuth(t *testing.T) {
-	cfg := testConfig(t)
-	s := newService(cfg, fakeWhoIs{
-		"100.64.0.1": who("thomwiggers@github"),
-		"100.64.0.2": who("mallory@github"),
-		"100.64.0.3": who("tagged-devices", "tag:devbox"),
+	s := testService(t, fakeWhoIs{
+		"100.64.0.1": who("thomwiggers@github", "nLAPTOP"),
+		"100.64.0.2": who("mallory@github", "nMAL"),
+		"100.64.0.3": who("tagged-devices", "nBOX", "tag:devbox"),
 	})
 	s.allowHost("devboxd", "devboxd.example.ts.net", "100.100.1.1")
 
@@ -174,19 +197,44 @@ func TestAuth(t *testing.T) {
 	}
 }
 
-func TestStartValidates(t *testing.T) {
-	s := newService(testConfig(t), fakeWhoIs{})
-	for _, tc := range [][2]string{{"nope", "box"}, {"local", "Box"}, {"local", "-x"}, {"local", "a_b"}, {"local", ""}} {
-		if err := s.startCreate("u", tc[0], tc[1], ""); err == nil {
-			t.Errorf("startCreate(%q, %q) accepted", tc[0], tc[1])
-		}
-		if err := s.startDelete("u", tc[0], tc[1], ""); err == nil {
-			t.Errorf("startDelete(%q, %q) accepted", tc[0], tc[1])
-		}
+func TestValidateCreate(t *testing.T) {
+	s := testService(t, fakeWhoIs{})
+	no := false
+	p, err := s.validateCreate(createReq{
+		Host: "local", Name: "box", Profile: "devbox-large", Image: "Debian 13",
+		CPU: "4", Memory: "8GiB", Disk: "40GiB", TailscaleSSH: &no,
+		Repos: "thomwiggers/a, thomwiggers/b", Permissions: map[string]string{"contents": "read", "issues": "none"},
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, repos := range []string{"thomwiggers", "other/x", "thomwiggers/a, other/b", "thomwiggers/../x"} {
-		if err := s.startCreate("u", "local", "box", repos); err == nil {
-			t.Errorf("startCreate with repos %q accepted", repos)
+	if p.image.Alias != "debian/13/cloud" || p.ssh || !p.claude || p.owner != "thomwiggers" ||
+		len(p.perms) != 1 || p.perms["contents"] != "read" || joinRepos(p.owner, p.repos) != "thomwiggers/a,thomwiggers/b" {
+		t.Fatalf("plan %+v", p)
+	}
+	if p, err := s.validateCreate(createReq{Host: "nuc", Name: "box"}); err != nil || p.req.Profile != "devbox" || p.image.Name != "Ubuntu 24.04" || !p.ssh {
+		t.Fatalf("defaults: %+v %v", p, err)
+	}
+
+	for name, req := range map[string]createReq{
+		"unknown host":      {Host: "nope", Name: "box"},
+		"bad name":          {Host: "local", Name: "Box"},
+		"name dash":         {Host: "local", Name: "-x"},
+		"other profile":     {Host: "nuc", Name: "box", Profile: "devbox-large"},
+		"unknown image":     {Host: "local", Name: "box", Image: "Arch"},
+		"bad cpu":           {Host: "local", Name: "box", CPU: "all"},
+		"bad memory":        {Host: "local", Name: "box", Memory: "8G"},
+		"bad disk":          {Host: "local", Name: "box", Disk: "-1GiB"},
+		"repo without name": {Host: "local", Name: "box", Repos: "thomwiggers"},
+		"foreign owner":     {Host: "local", Name: "box", Repos: "other/x"},
+		"two owners":        {Host: "local", Name: "box", Repos: "thomwiggers/a, other/b"},
+		"dotdot":            {Host: "local", Name: "box", Repos: "thomwiggers/.."},
+		"perm above max":    {Host: "local", Name: "box", Repos: "thomwiggers/a", Permissions: map[string]string{"contents": "admin"}},
+		"perm not offered":  {Host: "local", Name: "box", Repos: "thomwiggers/a", Permissions: map[string]string{"administration": "read"}},
+		"all perms none":    {Host: "local", Name: "box", Repos: "thomwiggers/a", Permissions: map[string]string{"contents": "none"}},
+	} {
+		if _, err := s.validateCreate(req); err == nil {
+			t.Errorf("%s: accepted", name)
 		}
 	}
 }

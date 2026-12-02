@@ -1,29 +1,29 @@
 {
-  "hostname": "devboxd",
-  "state_dir": "/var/lib/devboxd/tsnet",
   "https": true,
   "allowed_users": ["thomwiggers@github"],
   "tailscale": {
     "oauth_client_id": "kXXXXXXXXXXX11CNTRL",
     "oauth_client_secret_file": "/run/credentials/devboxd.service/ts-oauth-secret",
     "tags": ["tag:devbox"],
-    "service_tags": ["tag:devboxd"],
-    "ssh": true,
-    "delete_devices": true
+    "ssh": true
   },
   "github": {
     "app_id": "123456",
     "private_key_file": "/run/credentials/devboxd.service/github-app.pem",
-    "permissions": { "contents": "write", "pull_requests": "write", "issues": "write" },
+    "permissions": { "contents": "write", "pull_requests": "write", "issues": "write", "workflows": "write" },
     "allowed_owners": ["thomwiggers"]
   },
   "claude": { "token_file": "/run/credentials/devboxd.service/claude-token" },
   "user": "thom",
+  "images": [
+    { "name": "Ubuntu 24.04", "alias": "ubuntu/24.04/cloud" },
+    { "name": "Debian 13", "alias": "debian/13/cloud" }
+  ],
   "hosts": [
     {
       "name": "local",
       "url": "unix:///var/lib/incus/unix.socket",
-      "profile": "devbox"
+      "profiles": ["devbox", "devbox-large"]
     },
     {
       "name": "nuc",
@@ -31,8 +31,8 @@
       "client_cert": "/var/lib/devboxd/client.crt",
       "client_key": "/var/lib/devboxd/client.key",
       "server_cert": "/var/lib/devboxd/nuc.crt",
-      "profile": "devbox",
-      "image": { "server": "https://images.linuxcontainers.org", "protocol": "simplestreams", "alias": "debian/13/cloud" }
+      "project": "devbox",
+      "profiles": ["devbox"]
     }
   ]
 }

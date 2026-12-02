@@ -2,10 +2,13 @@
 # Written by devboxd and run once by cloud-init (runcmd). devboxd pushed the
 # secrets (Tailscale auth key, Claude Code token, devboxd secret) into
 # /var/lib/devbox (root, 0600) before the container's first start; they
-# never appear in the instance's cloud-init config. Progress
-# goes to /var/lib/devbox/status, which devboxd shows; the output to
+# never appear in the instance's cloud-init config. Progress goes to
+# /var/lib/devbox/status, which devboxd shows; the output to
 # /var/log/cloud-init-output.log.
 set -euo pipefail
+
+# shellcheck source=/dev/null
+. /etc/devbox.env
 
 d=/var/lib/devbox
 user={{q .User}}
@@ -26,6 +29,15 @@ if [[ -s $d/tailscale-authkey ]]; then
 fi
 rm -f "$d/tailscale-authkey"
 
+# Tell devboxd which tailnet node this container is (it records the node
+# tailscaled reports for this connection, and removes exactly that one when
+# the container is deleted). The secret goes to curl on stdin.
+step="register"
+status "$step"
+printf 'Authorization: Bearer %s\n' "$(cat "$d/devboxd-secret")" |
+	curl -fsS --retry 10 --retry-all-errors --retry-delay 3 --max-time 30 \
+		-X POST -H @- "$DEVBOXD_URL/v1/register"
+
 step="home-manager"
 status "$step"
 # shellcheck disable=SC2016 # expanded by the inner bash
@@ -39,14 +51,17 @@ sudo -H -u "$user" bash -c 'cd && curl -fsSL https://claude.ai/install.sh | bash
 
 step="github"
 status "$step"
-if [[ -s $d/devboxd-secret ]]; then
-	# Short-lived GitHub App tokens from devboxd, scoped to this container's
-	# repositories, into ~/.config/gh/hosts.yml (denied to Claude Code's
-	# sandbox by modules/claude.nix). The first one now, then on a timer.
-	systemctl daemon-reload
-	systemctl start devbox-gh-token.service
-	systemctl enable --now devbox-gh-token.timer
-fi
+{{- if .GitHub}}
+# Short-lived GitHub App tokens from devboxd, scoped to this container's
+# repositories (none: no token), into ~/.config/gh/hosts.yml (denied to
+# Claude Code's sandbox by modules/claude.nix). The first one now, then on
+# a timer, so access changed in devboxd follows.
+systemctl daemon-reload
+systemctl start devbox-gh-token.service
+systemctl enable --now devbox-gh-token.timer
+{{- else}}
+: # devboxd has no GitHub App
+{{- end}}
 
 step="claude-token"
 status "$step"

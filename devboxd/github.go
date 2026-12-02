@@ -188,8 +188,8 @@ type ghToken struct {
 }
 
 // mint returns an installation token for exactly these repositories of
-// owner, with the configured permissions.
-func (g *ghApp) mint(ctx context.Context, owner string, repos []string) (*ghToken, error) {
+// owner, with these permissions.
+func (g *ghApp) mint(ctx context.Context, owner string, repos []string, perms map[string]string) (*ghToken, error) {
 	if len(repos) == 0 {
 		return nil, errors.New("no repositories")
 	}
@@ -203,7 +203,7 @@ func (g *ghApp) mint(ctx context.Context, owner string, repos []string) (*ghToke
 	}
 	var t ghToken
 	err = g.do(ctx, "POST", "/app/installations/"+strconv.FormatInt(id, 10)+"/access_tokens", jwt,
-		map[string]any{"repositories": repos, "permissions": g.cfg.Permissions}, &t)
+		map[string]any{"repositories": repos, "permissions": perms}, &t)
 	if err != nil {
 		// A stale cached installation (app reinstalled) fails here.
 		g.mu.Lock()
@@ -214,6 +214,57 @@ func (g *ghApp) mint(ctx context.Context, owner string, repos []string) (*ghToke
 	return &t, nil
 }
 
+// revoke revokes an installation token; one that already expired (401)
+// counts as revoked.
 func (g *ghApp) revoke(ctx context.Context, token string) error {
-	return g.do(ctx, "DELETE", "/installation/token", token, nil, nil)
+	err := g.do(ctx, "DELETE", "/installation/token", token, nil, nil)
+	if err != nil && strings.Contains(err.Error(), ": 401 ") {
+		return nil
+	}
+	return err
+}
+
+// revokeAll revokes tokens, returning the errors of those that failed.
+func (g *ghApp) revokeAll(ctx context.Context, tokens []string) error {
+	var errs []error
+	for _, t := range tokens {
+		if err := g.revoke(ctx, t); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// checkPerms validates a container's permissions against the configured
+// maximum; empty means the maximum.
+func (g *GitHubConfig) checkPerms(p map[string]string) (map[string]string, error) {
+	if len(p) == 0 {
+		return g.Permissions, nil
+	}
+	out := map[string]string{}
+	for k, v := range p {
+		if v == "" || v == "none" {
+			continue
+		}
+		max, ok := g.Permissions[k]
+		if !ok {
+			return nil, fmt.Errorf("GitHub permission %s is not in github.permissions", k)
+		}
+		if permLevel(v) <= 0 || permLevel(v) > permLevel(max) {
+			return nil, fmt.Errorf("GitHub permission %s: %q is more than %q or not a level", k, v, max)
+		}
+		out[k] = v
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no GitHub permissions selected")
+	}
+	return out, nil
+}
+
+func parsePerms(s string) (map[string]string, error) {
+	if s == "" {
+		return nil, nil
+	}
+	var p map[string]string
+	return p, json.Unmarshal([]byte(s), &p)
 }

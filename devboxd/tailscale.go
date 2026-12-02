@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,7 +15,9 @@ import (
 	"golang.org/x/oauth2/clientcredentials"
 )
 
-const tsAPI = "https://api.tailscale.com/api/v2"
+var tsAPI = "https://api.tailscale.com/api/v2"
+
+var errNotFound = errors.New("not found")
 
 // tsClient talks to the Tailscale API with an OAuth client.
 type tsClient struct {
@@ -60,6 +63,9 @@ func (t *tsClient) do(ctx context.Context, method, path string, body, out any) e
 	}
 	defer resp.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode == http.StatusNotFound {
+		return fmt.Errorf("tailscale API %s %s: %w", method, path, errNotFound)
+	}
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("tailscale API %s %s: %s: %s", method, path, resp.Status, bytes.TrimSpace(b))
 	}
@@ -104,15 +110,42 @@ func (t *tsClient) revokeKey(ctx context.Context, id string) error {
 
 type tsDevice struct {
 	ID       string   `json:"id"`
+	NodeID   string   `json:"nodeId"`
 	Hostname string   `json:"hostname"`
 	Name     string   `json:"name"`
 	Tags     []string `json:"tags"`
 }
 
-// deleteDevices removes the tailnet devices with this OS hostname that carry
+func (t *tsClient) ours(d tsDevice) bool {
+	return slices.ContainsFunc(d.Tags, func(tag string) bool { return slices.Contains(t.cfg.Tags, tag) })
+}
+
+// deleteNode removes the container's registered node (its StableID, the
+// API's nodeId), if it still exists and carries one of our tags.
+func (t *tsClient) deleteNode(ctx context.Context, nodeID string) error {
+	var d tsDevice
+	err := t.do(ctx, "GET", "/device/"+url.PathEscape(nodeID), nil, &d)
+	if errors.Is(err, errNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !t.ours(d) {
+		return fmt.Errorf("tailnet device %s (%s) doesn't have one of the tags %v; not deleting it", nodeID, d.Name, t.cfg.Tags)
+	}
+	err = t.do(ctx, "DELETE", "/device/"+url.PathEscape(nodeID), nil, nil)
+	if errors.Is(err, errNotFound) {
+		return nil
+	}
+	return err
+}
+
+// deleteDevicesByHostname is the fallback for a container that never
+// registered its node: the tailnet devices with this OS hostname that carry
 // one of our tags, so a personal device that happens to share the name is
 // never touched.
-func (t *tsClient) deleteDevices(ctx context.Context, hostname string) error {
+func (t *tsClient) deleteDevicesByHostname(ctx context.Context, hostname string) error {
 	var res struct {
 		Devices []tsDevice `json:"devices"`
 	}
@@ -120,9 +153,7 @@ func (t *tsClient) deleteDevices(ctx context.Context, hostname string) error {
 		return err
 	}
 	for _, d := range res.Devices {
-		if d.Hostname != hostname || !slices.ContainsFunc(d.Tags, func(tag string) bool {
-			return slices.Contains(t.cfg.Tags, tag)
-		}) {
+		if d.Hostname != hostname || !t.ours(d) {
 			continue
 		}
 		if err := t.do(ctx, "DELETE", "/device/"+url.PathEscape(d.ID), nil, nil); err != nil {

@@ -43,12 +43,17 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+type userDataOpts struct {
+	SSH    bool // tailscale up --ssh
+	GitHub bool // devboxd issues GitHub tokens: run the refresh timer
+}
+
 // userData renders the #cloud-config for a new container. It holds no
 // secrets: those are pushed as files (see host.create). selfURL is
-// devboxd's URL on the tailnet, for the GitHub token refresh.
-func userData(cfg *Config, selfURL string) (string, error) {
+// devboxd's URL on the tailnet, for registration and GitHub tokens.
+func userData(cfg *Config, selfURL string, opts userDataOpts) (string, error) {
 	upFlags := append([]string{}, cfg.Tailscale.UpFlags...)
-	if cfg.Tailscale.SSH {
+	if opts.SSH {
 		upFlags = append(upFlags, "--ssh")
 	}
 	var script bytes.Buffer
@@ -56,6 +61,7 @@ func userData(cfg *Config, selfURL string) (string, error) {
 		"User":         cfg.User,
 		"BootstrapURL": cfg.BootstrapURL,
 		"UpFlags":      upFlags,
+		"GitHub":       opts.GitHub,
 	}); err != nil {
 		return "", err
 	}
