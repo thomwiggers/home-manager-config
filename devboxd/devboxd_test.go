@@ -53,7 +53,7 @@ func TestConfigRejects(t *testing.T) {
 func TestUserData(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.BootstrapURL = "https://example.com/it's.sh"
-	ud, err := userData(cfg)
+	ud, err := userData(cfg, "https://devboxd.example.ts.net")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,15 +70,23 @@ func TestUserData(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(ud), &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Users[0]["name"] != "thom" || len(doc.WriteFiles) != 1 || doc.Runcmd[0][0] != doc.WriteFiles[0].Path {
+	files := map[string]string{}
+	for _, f := range doc.WriteFiles {
+		files[f.Path] = f.Content
+	}
+	if doc.Users[0]["name"] != "thom" || doc.Runcmd[0][0] != "/usr/local/sbin/devbox-provision" {
 		t.Fatalf("unexpected user-data:\n%s", ud)
 	}
-	script := doc.WriteFiles[0].Content
+	if got := files["/etc/devbox.env"]; got != "DEVBOX_USER=thom\nDEVBOXD_URL=https://devboxd.example.ts.net\n" {
+		t.Errorf("devbox.env: %q", got)
+	}
+	script := files["/usr/local/sbin/devbox-provision"]
 	for _, want := range []string{
 		`'https://example.com/it'\''s.sh'`,
 		`--hostname="$(hostname -s)" '--ssh'`,
 		"THOM_NO_SECRETS=1",
 		"status ready",
+		"systemctl start devbox-gh-token.service",
 	} {
 		if !strings.Contains(script, want) {
 			t.Errorf("script lacks %q", want)
@@ -92,10 +100,12 @@ func TestUserData(t *testing.T) {
 	if err != nil {
 		t.Skip("shellcheck not installed")
 	}
-	p := filepath.Join(t.TempDir(), "provision.sh")
-	os.WriteFile(p, []byte(script), 0o755)
-	if out, err := exec.Command(sc, p).CombinedOutput(); err != nil {
-		t.Fatalf("shellcheck:\n%s", out)
+	for _, name := range []string{"/usr/local/sbin/devbox-provision", "/usr/local/sbin/devbox-gh-token"} {
+		p := filepath.Join(t.TempDir(), filepath.Base(name))
+		os.WriteFile(p, []byte(files[name]), 0o755)
+		if out, err := exec.Command(sc, p).CombinedOutput(); err != nil {
+			t.Errorf("shellcheck %s:\n%s", name, out)
+		}
 	}
 }
 
@@ -149,9 +159,9 @@ func TestAuth(t *testing.T) {
 				r.Header.Set(k, v)
 			}
 			var got string
-			h := s.auth(http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := s.hostCheck(s.auth(http.NewCrossOriginProtection().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				got = login(r)
-			})))
+			}))))
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)
 			if w.Code != tc.want {
@@ -167,11 +177,16 @@ func TestAuth(t *testing.T) {
 func TestStartValidates(t *testing.T) {
 	s := newService(testConfig(t), fakeWhoIs{})
 	for _, tc := range [][2]string{{"nope", "box"}, {"local", "Box"}, {"local", "-x"}, {"local", "a_b"}, {"local", ""}} {
-		if err := s.startCreate("u", tc[0], tc[1]); err == nil {
+		if err := s.startCreate("u", tc[0], tc[1], ""); err == nil {
 			t.Errorf("startCreate(%q, %q) accepted", tc[0], tc[1])
 		}
-		if err := s.startDelete("u", tc[0], tc[1]); err == nil {
+		if err := s.startDelete("u", tc[0], tc[1], ""); err == nil {
 			t.Errorf("startDelete(%q, %q) accepted", tc[0], tc[1])
+		}
+	}
+	for _, repos := range []string{"thomwiggers", "other/x", "thomwiggers/a, other/b", "thomwiggers/../x"} {
+		if err := s.startCreate("u", "local", "box", repos); err == nil {
+			t.Errorf("startCreate with repos %q accepted", repos)
 		}
 	}
 }

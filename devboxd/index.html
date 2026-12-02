@@ -22,6 +22,9 @@
 <form method="post" action="/create">
   <select name="host" aria-label="Incus host">{{range .Hosts}}<option>{{.}}</option>{{end}}</select>
   <input name="name" required pattern="[a-z]([a-z0-9\-]{0,61}[a-z0-9])?" placeholder="container name" aria-label="Container name">
+  {{- if .GitHub}}
+  <input name="repos" size="40" placeholder="GitHub repos: owner/a, owner/b" aria-label="GitHub repositories">
+  {{- end}}
   <button>Create</button>
 </form>
 
@@ -37,13 +40,14 @@
 <h2>Containers</h2>
 {{if .Listing.Instances}}
 <table>
-<tr><th>Host</th><th>Name</th><th>State</th><th>Provisioning</th><th>Tailnet</th><th></th></tr>
+<tr><th>Host</th><th>Name</th><th>State</th><th>Provisioning</th><th>GitHub</th><th>Tailnet</th><th></th></tr>
 {{range .Listing.Instances}}
 <tr>
   <td>{{.Host}}</td>
   <td>{{.Name}}</td>
   <td>{{.Status}}</td>
   <td>{{.Provision}}</td>
+  <td>{{.Repos}}</td>
   <td>{{if .Tailscale}}<code>ssh {{$.Account}}@{{.Name}}{{if $.DNSSuffix}}.{{$.DNSSuffix}}{{end}}</code>{{end}}</td>
   <td><form class="inline" method="post" action="/delete" onsubmit="return confirm('Delete {{.Host}}/{{.Name}}?')">
     <input type="hidden" name="host" value="{{.Host}}"><input type="hidden" name="name" value="{{.Name}}">

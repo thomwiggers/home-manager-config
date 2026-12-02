@@ -30,7 +30,7 @@ Commit directly to `main`; stage specific files.
 - `nix build '.#homeConfigurations."thom@linux".activationPackage'` - build without activating (never `switch` from a session)
 - `nix flake check` - builds every role native to this machine
 - `nix fmt` - format with nixfmt-tree
-- `cd devboxd && go test ./...` - devboxd tests; after changing Go deps, update `vendorHash` in `devboxd/package.nix` (build, copy the `got:` hash). Keep `go` in `go.mod` at or below nixpkgs' Go
+- `cd devboxd && go test ./...` - devboxd tests; after changing Go deps, update `vendorHash` in `devboxd/package.nix` (build, copy the `got:` hash). nixpkgs' Go must satisfy `go.mod`'s `go` line, patch included (Go enforces it), so a dependency that needs a newer Go waits for a flake.lock bump
 - Add `--extra-experimental-features 'nix-command flakes'` if Nix complains; nix needs the daemon socket, so run it outside the Bash sandbox if blocked
 - Quote flake refs in zsh: `'.#thom@darwin'` (EXTENDED_GLOB makes `#` a glob)
 

@@ -11,7 +11,12 @@
     "ssh": true,
     "delete_devices": true
   },
-  "github": { "token_file": "/run/credentials/devboxd.service/gh-token" },
+  "github": {
+    "app_id": "123456",
+    "private_key_file": "/run/credentials/devboxd.service/github-app.pem",
+    "permissions": { "contents": "write", "pull_requests": "write", "issues": "write" },
+    "allowed_owners": ["thomwiggers"]
+  },
   "claude": { "token_file": "/run/credentials/devboxd.service/claude-token" },
   "user": "thom",
   "hosts": [

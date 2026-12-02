@@ -1,14 +1,14 @@
 #!/bin/bash
 # Written by devboxd and run once by cloud-init (runcmd). devboxd pushed the
-# secrets into /var/lib/devbox (root, 0600) before the container's first
-# start; they never appear in the instance's cloud-init config. Progress
+# secrets (Tailscale auth key, Claude Code token, devboxd secret) into
+# /var/lib/devbox (root, 0600) before the container's first start; they
+# never appear in the instance's cloud-init config. Progress
 # goes to /var/lib/devbox/status, which devboxd shows; the output to
 # /var/log/cloud-init-output.log.
 set -euo pipefail
 
 d=/var/lib/devbox
 user={{q .User}}
-home=$(getent passwd "$user" | cut -d: -f6)
 uid=$(id -u "$user")
 gid=$(id -g "$user")
 
@@ -39,14 +39,14 @@ sudo -H -u "$user" bash -c 'cd && curl -fsSL https://claude.ai/install.sh | bash
 
 step="github"
 status "$step"
-if [[ -s $d/gh-token ]]; then
-	# The redirect is ours (root); gh stores the token in ~/.config/gh/hosts.yml,
-	# which modules/claude.nix denies to Claude Code's sandbox.
-	# shellcheck disable=SC2024 # root reads the token, gh gets it on stdin
-	sudo -H -u "$user" "$home/.nix-profile/bin/gh" auth login \
-		--hostname github.com --with-token --insecure-storage <"$d/gh-token"
+if [[ -s $d/devboxd-secret ]]; then
+	# Short-lived GitHub App tokens from devboxd, scoped to this container's
+	# repositories, into ~/.config/gh/hosts.yml (denied to Claude Code's
+	# sandbox by modules/claude.nix). The first one now, then on a timer.
+	systemctl daemon-reload
+	systemctl start devbox-gh-token.service
+	systemctl enable --now devbox-gh-token.timer
 fi
-rm -f "$d/gh-token"
 
 step="claude-token"
 status "$step"

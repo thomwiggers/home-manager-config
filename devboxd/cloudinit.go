@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"fmt"
 	"strings"
 	"text/template"
 
@@ -12,6 +13,30 @@ import (
 //go:embed provision.sh.tmpl
 var provisionTmpl string
 
+//go:embed gh-token.sh
+var ghTokenScript string
+
+const ghTokenService = `[Unit]
+Description=Fetch a GitHub token from devboxd
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/devbox-gh-token
+`
+
+const ghTokenTimer = `[Unit]
+Description=Refresh the GitHub token from devboxd
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=20min
+
+[Install]
+WantedBy=timers.target
+`
+
 var provision = template.Must(template.New("provision").Funcs(template.FuncMap{"q": shellQuote}).Parse(provisionTmpl))
 
 func shellQuote(s string) string {
@@ -19,8 +44,9 @@ func shellQuote(s string) string {
 }
 
 // userData renders the #cloud-config for a new container. It holds no
-// secrets: those are pushed as files (see createInstance).
-func userData(cfg *Config) (string, error) {
+// secrets: those are pushed as files (see host.create). selfURL is
+// devboxd's URL on the tailnet, for the GitHub token refresh.
+func userData(cfg *Config, selfURL string) (string, error) {
 	upFlags := append([]string{}, cfg.Tailscale.UpFlags...)
 	if cfg.Tailscale.SSH {
 		upFlags = append(upFlags, "--ssh")
@@ -47,11 +73,13 @@ func userData(cfg *Config) (string, error) {
 		"users":          []any{user},
 		"package_update": true,
 		"packages":       []string{"ca-certificates", "curl", "git", "sudo", "xz-utils"},
-		"write_files": []any{map[string]any{
-			"path":        "/usr/local/sbin/devbox-provision",
-			"permissions": "0755",
-			"content":     script.String(),
-		}},
+		"write_files": []any{
+			file("/usr/local/sbin/devbox-provision", "0755", script.String()),
+			file("/etc/devbox.env", "0644", fmt.Sprintf("DEVBOX_USER=%s\nDEVBOXD_URL=%s\n", cfg.User, selfURL)),
+			file("/usr/local/sbin/devbox-gh-token", "0755", ghTokenScript),
+			file("/etc/systemd/system/devbox-gh-token.service", "0644", ghTokenService),
+			file("/etc/systemd/system/devbox-gh-token.timer", "0644", ghTokenTimer),
+		},
 		"runcmd": []any{[]string{"/usr/local/sbin/devbox-provision"}},
 	}
 	b, err := yaml.Marshal(doc)
@@ -59,4 +87,8 @@ func userData(cfg *Config) (string, error) {
 		return "", err
 	}
 	return "#cloud-config\n" + string(b), nil
+}
+
+func file(path, perm, content string) map[string]any {
+	return map[string]any{"path": path, "permissions": perm, "content": content}
 }

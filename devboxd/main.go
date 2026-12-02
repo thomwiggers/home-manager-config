@@ -29,7 +29,7 @@ func main() {
 		log.Fatal(err)
 	}
 	if *printUserData {
-		ud, err := userData(cfg)
+		ud, err := userData(cfg, "https://"+cfg.Hostname+".example.ts.net")
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -73,6 +73,10 @@ func main() {
 		s.dnsSuffix = st.CurrentTailnet.MagicDNSSuffix
 	}
 
+	s.selfURL = "http://" + fqdn
+	if cfg.HTTPS {
+		s.selfURL = "https://" + fqdn
+	}
 	handler := s.routes()
 	var servers []*http.Server
 	serve := func(ln net.Listener, h http.Handler) {

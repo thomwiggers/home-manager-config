@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"os"
 	"sort"
 	"strings"
@@ -19,7 +20,11 @@ import (
 const (
 	keyManaged   = "user.devboxd.managed"
 	keyCreatedBy = "user.devboxd.created-by"
-	statusPath   = "/var/lib/devbox/status"
+	// Repositories (owner/name, comma-separated) the container's GitHub
+	// tokens cover, and the SHA-256 of its devboxd secret.
+	keyGitHubRepos = "user.devboxd.github-repos"
+	keySecretHash  = "user.devboxd.secret-sha256"
+	statusPath     = "/var/lib/devbox/status"
 )
 
 type host struct {
@@ -76,6 +81,7 @@ type Instance struct {
 	Provision string   `json:"provision,omitempty"`
 	Tailscale []string `json:"tailscale_ips,omitempty"`
 	CreatedBy string   `json:"created_by,omitempty"`
+	Repos     string   `json:"github_repos,omitempty"`
 }
 
 func (h *host) list(ctx context.Context) ([]Instance, error) {
@@ -92,12 +98,10 @@ func (h *host) list(ctx context.Context) ([]Instance, error) {
 		if in.Config[keyManaged] != "true" {
 			continue
 		}
-		i := Instance{Host: h.cfg.Name, Name: in.Name, Status: in.Status, CreatedBy: in.Config[keyCreatedBy]}
+		i := Instance{Host: h.cfg.Name, Name: in.Name, Status: in.Status, CreatedBy: in.Config[keyCreatedBy], Repos: in.Config[keyGitHubRepos]}
 		if in.State != nil {
-			for _, a := range in.State.Network["tailscale0"].Addresses {
-				if a.Scope == "global" {
-					i.Tailscale = append(i.Tailscale, a.Address)
-				}
+			for _, a := range tailscaleAddrs(in.State) {
+				i.Tailscale = append(i.Tailscale, a.String())
 			}
 		}
 		if in.StatusCode == api.Running {
@@ -106,6 +110,37 @@ func (h *host) list(ctx context.Context) ([]Instance, error) {
 		out = append(out, i)
 	}
 	return out, nil
+}
+
+func tailscaleAddrs(st *api.InstanceState) []netip.Addr {
+	var out []netip.Addr
+	for _, a := range st.Network["tailscale0"].Addresses {
+		if ip, err := netip.ParseAddr(a.Address); err == nil && a.Scope == "global" {
+			out = append(out, ip)
+		}
+	}
+	return out
+}
+
+// identity returns a running devboxd container's config and the tailnet
+// addresses Incus sees on it.
+func (h *host) identity(name string) (map[string]string, []netip.Addr, error) {
+	srv, err := h.connect()
+	if err != nil {
+		return nil, nil, err
+	}
+	in, _, err := srv.GetInstance(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	if in.Config[keyManaged] != "true" {
+		return nil, nil, fmt.Errorf("%s/%s was not created by devboxd", h.cfg.Name, name)
+	}
+	st, _, err := srv.GetInstanceState(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	return in.Config, tailscaleAddrs(st), nil
 }
 
 func readStatus(srv incus.InstanceServer, name string) string {
@@ -140,10 +175,17 @@ type secretFile struct {
 
 // create makes the container stopped, pushes the secrets into it and then
 // starts it, so cloud-init finds them on first boot.
-func (h *host) create(ctx context.Context, name, createdBy, userData string, img ImageConfig, secrets []secretFile) (err error) {
+func (h *host) create(ctx context.Context, name, userData string, extraConfig map[string]string, img ImageConfig, secrets []secretFile) (err error) {
 	srv, err := h.connect()
 	if err != nil {
 		return err
+	}
+	config := map[string]string{
+		"cloud-init.user-data": userData,
+		keyManaged:             "true",
+	}
+	for k, v := range extraConfig {
+		config[k] = v
 	}
 	op, err := srv.CreateInstance(api.InstancesPost{
 		Name: name,
@@ -156,11 +198,7 @@ func (h *host) create(ctx context.Context, name, createdBy, userData string, img
 		},
 		InstancePut: api.InstancePut{
 			Profiles: []string{h.cfg.Profile},
-			Config: map[string]string{
-				"cloud-init.user-data": userData,
-				keyManaged:             "true",
-				keyCreatedBy:           createdBy,
-			},
+			Config:   config,
 		},
 	})
 	if err != nil {

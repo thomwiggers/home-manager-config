@@ -6,7 +6,7 @@ require (
 	github.com/lxc/incus/v6 v6.23.0
 	golang.org/x/oauth2 v0.37.0
 	gopkg.in/yaml.v3 v3.0.1
-	tailscale.com v1.104.4
+	tailscale.com v1.104.6
 )
 
 require (

@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"sort"
 	"strings"
 	"sync"
@@ -44,6 +45,11 @@ type service struct {
 	byName    map[string]*host
 	dnsSuffix string
 	okHosts   map[string]bool
+	gh        *ghApp // nil without github.app_id
+	// devboxd's URL as the containers reach it.
+	selfURL string
+	// host.identity, replaced in tests.
+	identity func(h *host, name string) (map[string]string, []netip.Addr, error)
 
 	mu   sync.Mutex
 	jobs map[string]*job // host/name
@@ -57,6 +63,12 @@ func newService(cfg *Config, lc whoIser) *service {
 		byName:  map[string]*host{},
 		okHosts: map[string]bool{},
 		jobs:    map[string]*job{},
+		identity: func(h *host, name string) (map[string]string, []netip.Addr, error) {
+			return h.identity(name)
+		},
+	}
+	if cfg.GitHub.AppID != "" {
+		s.gh = newGHApp(&cfg.GitHub)
 	}
 	for _, hc := range cfg.Hosts {
 		h := &host{cfg: hc}
@@ -74,10 +86,9 @@ func (s *service) allowHost(names ...string) {
 
 type ctxKey struct{}
 
-// auth admits only requests for one of our own names (against DNS
-// rebinding) from an untagged node of an allowed user. The containers are
-// tagged, so they can't use the service either.
-func (s *service) auth(next http.Handler) http.Handler {
+// hostCheck admits only requests for one of our own names or addresses,
+// against DNS rebinding.
+func (s *service) hostCheck(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := r.Host
 		if hh, _, err := net.SplitHostPort(h); err == nil {
@@ -87,6 +98,14 @@ func (s *service) auth(next http.Handler) http.Handler {
 			http.Error(w, "unknown host", http.StatusMisdirectedRequest)
 			return
 		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// auth admits only untagged nodes of an allowed user. The containers are
+// tagged, so they can't use the UI or the API.
+func (s *service) auth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		who, err := s.lc.WhoIs(r.Context(), r.RemoteAddr)
 		if err != nil {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -113,7 +132,10 @@ func (s *service) routes() http.Handler {
 	mux.HandleFunc("DELETE /api/instances/{host}/{name}", s.apiDelete)
 	// Rejects cross-site browser requests (Sec-Fetch-Site / Origin), which
 	// would otherwise carry the user's tailnet identity.
-	return s.auth(http.NewCrossOriginProtection().Handler(mux))
+	top := http.NewServeMux()
+	top.HandleFunc("POST /v1/github-token", s.githubToken)
+	top.Handle("/", s.auth(http.NewCrossOriginProtection().Handler(mux)))
+	return s.hostCheck(top)
 }
 
 type listing struct {
@@ -148,14 +170,15 @@ func (s *service) index(w http.ResponseWriter, r *http.Request) {
 		"User":      login(r),
 		"DNSSuffix": s.dnsSuffix,
 		"Account":   s.cfg.User,
+		"GitHub":    s.gh != nil,
 	}); err != nil {
 		log.Print(err)
 	}
 }
 
-func (s *service) formAction(start func(by, host, name string) error) http.HandlerFunc {
+func (s *service) formAction(start func(by, host, name, repos string) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := start(login(r), r.FormValue("host"), r.FormValue("name")); err != nil {
+		if err := start(login(r), r.FormValue("host"), r.FormValue("name"), r.FormValue("repos")); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -168,12 +191,12 @@ func (s *service) apiList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *service) apiCreate(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Host, Name string }
+	var req struct{ Host, Name, Repos string }
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	if err := s.startCreate(login(r), req.Host, req.Name); err != nil {
+	if err := s.startCreate(login(r), req.Host, req.Name, req.Repos); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -181,7 +204,7 @@ func (s *service) apiCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *service) apiDelete(w http.ResponseWriter, r *http.Request) {
-	if err := s.startDelete(login(r), r.PathValue("host"), r.PathValue("name")); err != nil {
+	if err := s.startDelete(login(r), r.PathValue("host"), r.PathValue("name"), ""); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -223,7 +246,7 @@ func (s *service) runJob(action, hostName, name string, fn func(context.Context)
 	return nil
 }
 
-func (s *service) startCreate(by, hostName, name string) error {
+func (s *service) startCreate(by, hostName, name, repos string) error {
 	h, ok := s.byName[hostName]
 	if !ok {
 		return fmt.Errorf("unknown host %q", hostName)
@@ -231,13 +254,20 @@ func (s *service) startCreate(by, hostName, name string) error {
 	if !nameRE.MatchString(name) {
 		return fmt.Errorf("invalid name %q: lower-case letters, digits and '-', starting with a letter", name)
 	}
-	log.Printf("%s: create %s/%s", by, hostName, name)
+	owner, names, err := parseRepos(repos, s.cfg.GitHub.AllowedOwners)
+	if err != nil {
+		return err
+	}
+	if owner != "" && s.gh == nil {
+		return errors.New("GitHub repositories given, but no github.app_id is configured")
+	}
+	log.Printf("%s: create %s/%s (GitHub: %s)", by, hostName, name, repos)
 	return s.runJob("creating", hostName, name, func(ctx context.Context) error {
-		return s.create(ctx, by, h, name)
+		return s.create(ctx, by, h, name, owner, names)
 	})
 }
 
-func (s *service) create(ctx context.Context, by string, h *host, name string) error {
+func (s *service) create(ctx context.Context, by string, h *host, name, owner string, repos []string) error {
 	// The name becomes the tailnet hostname, so keep it unique across hosts.
 	for _, o := range s.hosts {
 		if ok, err := o.exists(name); err != nil {
@@ -246,22 +276,30 @@ func (s *service) create(ctx context.Context, by string, h *host, name string) e
 			return fmt.Errorf("%s already exists on %s", name, o.cfg.Name)
 		}
 	}
-	ud, err := userData(s.cfg)
+	ud, err := userData(s.cfg, s.selfURL)
 	if err != nil {
 		return err
 	}
+	extra := map[string]string{keyCreatedBy: by}
 	var secrets []secretFile
-	for _, f := range []struct{ src, dst string }{
-		{s.cfg.GitHub.TokenFile, "/var/lib/devbox/gh-token"},
-		{s.cfg.Claude.TokenFile, "/var/lib/devbox/claude-oauth-token"},
-	} {
-		v, err := readSecret(f.src)
+	if v, err := readSecret(s.cfg.Claude.TokenFile); err != nil {
+		return err
+	} else if v != "" {
+		secrets = append(secrets, secretFile{"/var/lib/devbox/claude-oauth-token", v})
+	}
+	if owner != "" {
+		// Fail now, not in cloud-init, if the app can't cover the repositories.
+		t, err := s.gh.mint(ctx, owner, repos)
 		if err != nil {
 			return err
 		}
-		if v != "" {
-			secrets = append(secrets, secretFile{f.dst, v})
+		if err := s.gh.revoke(ctx, t.Token); err != nil {
+			log.Printf("revoking test token: %v", err)
 		}
+		secret, hash := newContainerSecret(h.cfg.Name, name)
+		secrets = append(secrets, secretFile{"/var/lib/devbox/devboxd-secret", secret})
+		extra[keySecretHash] = hash
+		extra[keyGitHubRepos] = owner + "/" + strings.Join(repos, ","+owner+"/")
 	}
 	key, err := s.ts.createAuthKey(ctx, name)
 	if err != nil {
@@ -272,7 +310,7 @@ func (s *service) create(ctx context.Context, by string, h *host, name string) e
 	if h.cfg.Image != nil {
 		img = *h.cfg.Image
 	}
-	if err := h.create(ctx, name, by, ud, img, secrets); err != nil {
+	if err := h.create(ctx, name, ud, extra, img, secrets); err != nil {
 		if rerr := s.ts.revokeKey(context.WithoutCancel(ctx), key.ID); rerr != nil {
 			err = errors.Join(err, fmt.Errorf("revoking auth key %s: %w", key.ID, rerr))
 		}
@@ -281,7 +319,7 @@ func (s *service) create(ctx context.Context, by string, h *host, name string) e
 	return nil
 }
 
-func (s *service) startDelete(by, hostName, name string) error {
+func (s *service) startDelete(by, hostName, name, _ string) error {
 	h, ok := s.byName[hostName]
 	if !ok {
 		return fmt.Errorf("unknown host %q", hostName)

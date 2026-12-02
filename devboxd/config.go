@@ -25,8 +25,8 @@ type Config struct {
 	AllowedUsers []string `json:"allowed_users"`
 
 	Tailscale TailscaleConfig `json:"tailscale"`
-	// Optional: a GitHub token for `gh auth login --with-token`.
-	GitHub SecretConfig `json:"github"`
+	// Optional: a GitHub App whose installation tokens the containers get.
+	GitHub GitHubConfig `json:"github"`
 	// Optional: a `claude setup-token` token.
 	Claude SecretConfig `json:"claude"`
 
@@ -58,6 +58,17 @@ type TailscaleConfig struct {
 	DeleteDevices bool `json:"delete_devices"`
 	// Extra arguments for `tailscale up`, e.g. ["--accept-dns=false"].
 	UpFlags []string `json:"up_flags"`
+}
+
+type GitHubConfig struct {
+	// App ID or client ID; empty disables GitHub.
+	AppID          string `json:"app_id"`
+	PrivateKeyFile string `json:"private_key_file"`
+	// Permissions of every container's token, e.g. {"contents": "write"};
+	// at most what the app was granted. metadata:read is implied.
+	Permissions map[string]string `json:"permissions"`
+	// If set, containers can only be given repositories of these owners.
+	AllowedOwners []string `json:"allowed_owners"`
 }
 
 type SecretConfig struct {
@@ -130,6 +141,16 @@ func (c *Config) validate() error {
 	for _, t := range append(append([]string{}, c.Tailscale.Tags...), c.Tailscale.ServiceTags...) {
 		if !tagRE.MatchString(t) {
 			errs = append(errs, fmt.Errorf("invalid tag %q", t))
+		}
+	}
+	if g := c.GitHub; g.AppID != "" {
+		if g.PrivateKeyFile == "" || len(g.Permissions) == 0 {
+			errs = append(errs, errors.New("github: private_key_file and permissions are required with app_id"))
+		}
+		for k, v := range g.Permissions {
+			if v != "read" && v != "write" && v != "admin" {
+				errs = append(errs, fmt.Errorf("github.permissions.%s: %q is not read, write or admin", k, v))
+			}
 		}
 	}
 	if !regexp.MustCompile(`^[a-z_][a-z0-9_-]*$`).MatchString(c.User) {
