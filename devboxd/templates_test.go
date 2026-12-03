@@ -17,7 +17,7 @@ func TestTemplates(t *testing.T) {
 	in := Instance{
 		Host: "nuc", Name: "scratch", Status: "Running", Provision: "home-manager",
 		Tailscale: []string{"100.101.102.103", "fd7a:115c:a1e0::1"}, CreatedBy: "thomwiggers@github",
-		Image: "Ubuntu 24.04", Profiles: []string{"devbox"}, CPU: "4", Memory: "8GiB",
+		Image: "Ubuntu 26.04", Profiles: []string{"devbox"}, CPU: "4", Memory: "8GiB",
 		Repos: "thomwiggers/a,thomwiggers/b", Permissions: map[string]string{"contents": "write", "issues": "read"},
 		Node: "nAbCdEf1CNTRL", Tokens: 2,
 	}

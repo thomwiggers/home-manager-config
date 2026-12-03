@@ -79,7 +79,7 @@ type ImageConfig struct {
 	Name     string `json:"name"`
 	Server   string `json:"server"`
 	Protocol string `json:"protocol"`
-	// Must be a cloud variant (with cloud-init), e.g. ubuntu/24.04/cloud.
+	// Must be a cloud variant (with cloud-init), e.g. ubuntu/26.04/cloud.
 	Alias string `json:"alias"`
 }
 
@@ -125,7 +125,7 @@ func loadConfig(path string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if len(cfg.Images) == 0 {
-		cfg.Images = []ImageConfig{{Name: "Ubuntu 24.04"}}
+		cfg.Images = []ImageConfig{{Name: "Ubuntu 26.04"}}
 	}
 	for i := range cfg.Images {
 		im := &cfg.Images[i]
@@ -133,7 +133,7 @@ func loadConfig(path string) (*Config, error) {
 			im.Server, im.Protocol = "https://images.linuxcontainers.org", "simplestreams"
 		}
 		if im.Alias == "" {
-			im.Alias = "ubuntu/24.04/cloud"
+			im.Alias = "ubuntu/26.04/cloud"
 		}
 		if im.Name == "" {
 			im.Name = im.Alias

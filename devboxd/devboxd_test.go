@@ -212,7 +212,7 @@ func TestValidateCreate(t *testing.T) {
 		len(p.perms) != 1 || p.perms["contents"] != "read" || joinRepos(p.owner, p.repos) != "thomwiggers/a,thomwiggers/b" {
 		t.Fatalf("plan %+v", p)
 	}
-	if p, err := s.validateCreate(createReq{Host: "nuc", Name: "box"}); err != nil || p.req.Profile != "devbox" || p.image.Name != "Ubuntu 24.04" || !p.ssh {
+	if p, err := s.validateCreate(createReq{Host: "nuc", Name: "box"}); err != nil || p.req.Profile != "devbox" || p.image.Name != "Ubuntu 26.04" || !p.ssh {
 		t.Fatalf("defaults: %+v %v", p, err)
 	}
 

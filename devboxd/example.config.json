@@ -16,7 +16,7 @@
   "claude": { "token_file": "/run/credentials/devboxd.service/claude-token" },
   "user": "thom",
   "images": [
-    { "name": "Ubuntu 24.04", "alias": "ubuntu/24.04/cloud" },
+    { "name": "Ubuntu 26.04", "alias": "ubuntu/26.04/cloud" },
     { "name": "Debian 13", "alias": "debian/13/cloud" }
   ],
   "hosts": [
