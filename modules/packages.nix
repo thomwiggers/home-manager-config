@@ -25,6 +25,7 @@ in
       # language server, formatter and linter.
       nixd
       nixfmt
+      openssh
       python3
       ripgrep
       statix
