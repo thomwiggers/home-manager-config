@@ -9,6 +9,33 @@
 # (Home Manager always writes the "*" block last). ssh takes the first value
 # it sees, so specific blocks must come before the defaults.
 { lib, ... }:
+let
+  # Based on openbsd/src 1bccee5 (myproposal.h 1.84): ML-DSA-44 + Ed25519
+  # hybrid first, then ECDSA P-384. Unlike upstream, plain ssh-ed25519 also
+  # comes after P-384.
+  sigAlgs = lib.concatStringsSep "," [
+    "ssh-mldsa44-ed25519-cert"
+    "ecdsa-sha2-nistp384-cert-v01@openssh.com"
+    "ssh-ed25519-cert-v01@openssh.com"
+    "ecdsa-sha2-nistp256-cert-v01@openssh.com"
+    "ecdsa-sha2-nistp521-cert-v01@openssh.com"
+    "sk-ssh-ed25519-cert-v01@openssh.com"
+    "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
+    "webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
+    "rsa-sha2-512-cert-v01@openssh.com"
+    "rsa-sha2-256-cert-v01@openssh.com"
+    "ssh-mldsa44-ed25519"
+    "ecdsa-sha2-nistp384"
+    "ssh-ed25519"
+    "ecdsa-sha2-nistp256"
+    "ecdsa-sha2-nistp521"
+    "sk-ssh-ed25519@openssh.com"
+    "sk-ecdsa-sha2-nistp256@openssh.com"
+    "webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
+    "rsa-sha2-512"
+    "rsa-sha2-256"
+  ];
+in
 {
   programs.ssh = {
     enable = true;
@@ -36,6 +63,26 @@
         ControlPath = "~/.ssh/sockets/%C";
         TCPKeepAlive = "yes";
         ServerAliveInterval = 20;
+        # PQ hybrids, then P-384, then the rest. Names need OpenSSH >= 10.6
+        # (openssh in packages.nix); older ssh rejects the whole file.
+        # In Host * so config.private can override per host.
+        KexAlgorithms = lib.concatStringsSep "," [
+          "mlkem768x25519-sha256"
+          "mlkem768nistp256-sha256"
+          "sntrup761x25519-sha512"
+          "sntrup761x25519-sha512@openssh.com"
+          "ecdh-sha2-nistp384"
+          "curve25519-sha256"
+          "curve25519-sha256@libssh.org"
+          "ecdh-sha2-nistp256"
+          "ecdh-sha2-nistp521"
+          "diffie-hellman-group-exchange-sha256"
+          "diffie-hellman-group16-sha512"
+          "diffie-hellman-group18-sha512"
+          "diffie-hellman-group14-sha256"
+        ];
+        HostKeyAlgorithms = sigAlgs;
+        PubkeyAcceptedAlgorithms = sigAlgs;
       };
 
       # No connection sharing for GitHub.
