@@ -1,0 +1,133 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+{{- if .Refresh}}<meta http-equiv="refresh" content="10">{{end}}
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 64rem; margin: 2rem auto; padding: 0 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #8884; vertical-align: top; }
+  code, pre { font-size: .85em; }
+  pre { max-height: 30rem; overflow: auto; padding: .6rem; border: 1px solid #8884; }
+  .err { color: #c33; }
+  form.inline { display: inline; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  fieldset { border: 1px solid #8884; margin: .8rem 0; }
+  label { display: inline-block; margin: .2rem .8rem .2rem 0; }
+  .muted { opacity: .7; }
+  button.danger { color: #c33; }
+</style>
+</head>
+<body>
+<header><h1><a href="/">devboxd</a></h1><span>{{.User}}</span></header>
+{{end}}
+
+{{define "jobs"}}{{if .}}
+<h2>In progress</h2>
+<ul>{{range .}}
+  <li>{{.Action}} <a href="/c/{{.Host}}/{{.Name}}">{{.Host}}/{{.Name}}</a> (since {{.Started.Format "15:04:05"}}){{if .Error}}: <span class="err">{{.Error}}</span>{{end}}</li>
+{{end}}</ul>
+{{end}}{{end}}
+
+{{define "perms"}}{{range .}}
+  <label>{{.Name}}
+    <select name="perm_{{.Name}}">{{$v := .Value}}{{range levels .Max}}<option{{if eq . $v}} selected{{end}}>{{.}}</option>{{end}}</select>
+  </label>
+{{end}}{{end}}
+
+{{define "index"}}{{template "head" (dict "Title" "devboxd" "Refresh" .Listing.Jobs "User" .User)}}
+<form method="post" action="/create">
+  <fieldset><legend>New container</legend>
+    <label>Name <input name="name" required pattern="[a-z]([a-z0-9\-]{0,61}[a-z0-9])?" placeholder="scratch"></label>
+    <label>Host / profile
+      <select name="target">{{range .Hosts}}{{$h := .Name}}<optgroup label="{{$h}}">{{range .Profiles}}<option value="{{$h}}/{{.}}">{{$h}}: {{.}}</option>{{end}}</optgroup>{{end}}</select>
+    </label>
+    <label>Image <select name="image">{{range .Images}}<option value="{{.Name}}">{{.Name}}</option>{{end}}</select></label>
+    <br>
+    <label>CPUs <input name="cpu" size="5" placeholder="profile"></label>
+    <label>Memory <input name="memory" size="7" placeholder="8GiB"></label>
+    <label>Disk <input name="disk" size="7" placeholder="profile"></label>
+    <br>
+    <label><input type="checkbox" name="tailscale_ssh"{{if .SSH}} checked{{end}}> Tailscale SSH</label>
+    {{if .Claude}}<label><input type="checkbox" name="claude" checked> Claude Code login</label>{{end}}
+  </fieldset>
+  {{if .GitHub}}
+  <fieldset><legend>GitHub (one owner; empty for none)</legend>
+    <label>Repositories <input name="repos" size="50" placeholder="owner/a, owner/b"></label><br>
+    {{template "perms" .Perms}}
+  </fieldset>
+  {{end}}
+  <button>Create</button>
+</form>
+
+{{range .Listing.Errors}}<p class="err">{{.Host}}: {{.Err}}</p>{{end}}
+{{template "jobs" .Listing.Jobs}}
+
+<h2>Containers</h2>
+{{if .Listing.Instances}}
+<table>
+<tr><th>Name</th><th>Host</th><th>State</th><th>Provisioning</th><th>GitHub</th><th>Tailnet</th></tr>
+{{range .Listing.Instances}}
+<tr>
+  <td><a href="/c/{{.Host}}/{{.Name}}">{{.Name}}</a></td>
+  <td>{{.Host}}</td>
+  <td>{{.Status}}</td>
+  <td>{{.Provision}}</td>
+  <td>{{.Repos}}</td>
+  <td>{{if .Tailscale}}<code>ssh {{$.Account}}@{{.Name}}{{if $.DNSSuffix}}.{{$.DNSSuffix}}{{end}}</code>{{end}}</td>
+</tr>
+{{end}}
+</table>
+{{else}}<p>None.</p>{{end}}
+</body>
+</html>
+{{end}}
+
+{{define "instance"}}{{template "head" (dict "Title" .Name "Refresh" .Jobs "User" .User)}}
+<h2>{{.HostName}}/{{.Name}}</h2>
+{{template "jobs" .Jobs}}
+{{if .Error}}<p class="err">{{.Error}}</p>{{else}}{{with .I}}
+<table>
+  <tr><th>State</th><td>{{.Status}}{{if .Provision}} — provisioning: {{.Provision}}{{end}}</td></tr>
+  <tr><th>Image</th><td>{{.Image}}</td></tr>
+  <tr><th>Profiles</th><td>{{join .Profiles ", "}}</td></tr>
+  <tr><th>Limits</th><td>CPU {{or .CPU "profile"}}, memory {{or .Memory "profile"}}, disk {{or .Disk "profile"}}</td></tr>
+  <tr><th>Tailnet</th><td>{{if .Node}}node <code>{{.Node}}</code>{{else}}<span class="muted">not registered yet</span>{{end}}
+    {{range .Tailscale}} <code>{{.}}</code>{{end}}
+    {{if .Tailscale}}<br><code>ssh {{$.Account}}@{{.Name}}{{if $.DNSSuffix}}.{{$.DNSSuffix}}{{end}}</code>{{end}}</td></tr>
+  <tr><th>GitHub</th><td>{{or .Repos "none"}}{{range $k, $v := .Permissions}} <code>{{$k}}:{{$v}}</code>{{end}}
+    <br><span class="muted">{{.Tokens}} live token(s) issued</span></td></tr>
+  <tr><th>Created by</th><td>{{.CreatedBy}}</td></tr>
+</table>
+
+<p>
+  {{if .Running}}
+  <form class="inline" method="post" action="/c/{{.Host}}/{{.Name}}/restart"><button>Restart</button></form>
+  <form class="inline" method="post" action="/c/{{.Host}}/{{.Name}}/stop"><button>Stop</button></form>
+  {{else}}
+  <form class="inline" method="post" action="/c/{{.Host}}/{{.Name}}/start"><button>Start</button></form>
+  {{end}}
+  <form class="inline" method="post" action="/c/{{.Host}}/{{.Name}}/delete"
+    onsubmit="return confirm('Delete {{.Host}}/{{.Name}}? This also revokes its GitHub tokens and removes it from the tailnet.')">
+    <button class="danger">Delete</button></form>
+</p>
+{{end}}
+
+{{if $.GitHub}}{{with .I}}
+<form method="post" action="/c/{{.Host}}/{{.Name}}/github">
+  <fieldset><legend>GitHub access (changing it revokes the tokens issued so far)</legend>
+    <label>Repositories <input name="repos" size="50" value="{{.Repos}}" placeholder="owner/a, owner/b"></label><br>
+    {{template "perms" $.Perms}}
+    <br><button>Save</button> <button name="remove" value="1" class="danger">Remove GitHub access</button>
+  </fieldset>
+</form>
+{{end}}{{end}}
+
+{{if .Log}}<h3>Provisioning log</h3><pre>{{.Log}}</pre>{{end}}
+{{end}}
+</body>
+</html>
+{{end}}

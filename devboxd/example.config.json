@@ -1,0 +1,38 @@
+{
+  "https": true,
+  "allowed_users": ["thomwiggers@github"],
+  "tailscale": {
+    "oauth_client_id": "kXXXXXXXXXXX11CNTRL",
+    "oauth_client_secret_file": "/run/credentials/devboxd.service/ts-oauth-secret",
+    "tags": ["tag:devbox"],
+    "ssh": true
+  },
+  "github": {
+    "app_id": "123456",
+    "private_key_file": "/run/credentials/devboxd.service/github-app.pem",
+    "permissions": { "contents": "write", "pull_requests": "write", "issues": "write", "workflows": "write" },
+    "allowed_owners": ["thomwiggers"]
+  },
+  "claude": { "token_file": "/run/credentials/devboxd.service/claude-token" },
+  "user": "thom",
+  "images": [
+    { "name": "Ubuntu 26.04", "alias": "ubuntu/26.04/cloud" },
+    { "name": "Debian 13", "alias": "debian/13/cloud" }
+  ],
+  "hosts": [
+    {
+      "name": "local",
+      "url": "unix:///var/lib/incus/unix.socket",
+      "profiles": ["devbox", "devbox-large"]
+    },
+    {
+      "name": "nuc",
+      "url": "https://nuc.example.ts.net:8443",
+      "client_cert": "/var/lib/devboxd/client.crt",
+      "client_key": "/var/lib/devboxd/client.key",
+      "server_cert": "/var/lib/devboxd/nuc.crt",
+      "project": "devbox",
+      "profiles": ["devbox"]
+    }
+  ]
+}

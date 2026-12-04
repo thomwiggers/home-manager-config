@@ -1,0 +1,87 @@
+#!/bin/bash
+# Written by devboxd and run once by cloud-init (runcmd). devboxd pushed the
+# secrets (Tailscale auth key, Claude Code token, devboxd secret) into
+# /var/lib/devbox (root, 0600) before the container's first start; they
+# never appear in the instance's cloud-init config. Progress goes to
+# /var/lib/devbox/status, which devboxd shows; the output to
+# /var/log/cloud-init-output.log.
+set -euo pipefail
+
+# shellcheck source=/dev/null
+. /etc/devbox.env
+
+d=/var/lib/devbox
+user={{q .User}}
+uid=$(id -u "$user")
+gid=$(id -g "$user")
+
+step=start
+status() { printf '%s\n' "$*" >"$d/status"; }
+trap 'status "failed: $step (see /var/log/cloud-init-output.log)"' ERR
+
+# First, so the container is reachable while the rest runs.
+step="tailscale"
+status "$step"
+command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
+systemctl enable --now tailscaled
+if [[ -s $d/tailscale-authkey ]]; then
+	tailscale up --auth-key="file:$d/tailscale-authkey" --hostname="$(hostname -s)"{{range .UpFlags}} {{q .}}{{end}}
+fi
+rm -f "$d/tailscale-authkey"
+
+# Tell devboxd which tailnet node this container is (it records the node
+# tailscaled reports for this connection, and removes exactly that one when
+# the container is deleted). The secret goes to curl on stdin.
+step="register"
+status "$step"
+printf 'Authorization: Bearer %s\n' "$(cat "$d/devboxd-secret")" |
+	curl -fsS --retry 10 --retry-all-errors --retry-delay 3 --max-time 30 \
+		-X POST -H @- "$DEVBOXD_URL/v1/register"
+
+step="home-manager"
+status "$step"
+# shellcheck disable=SC2016 # expanded by the inner bash
+sudo -H -u "$user" bash -c 'cd && curl -fsSL "$1" | THOM_NO_SECRETS=1 sh' _ {{q .BootstrapURL}}
+
+step="claude-code"
+status "$step"
+# Native installer into ~/.local/bin (on PATH via home.sessionPath); it
+# updates itself (autoUpdatesChannel in modules/claude.nix).
+sudo -H -u "$user" bash -c 'cd && curl -fsSL https://claude.ai/install.sh | bash'
+
+step="github"
+status "$step"
+{{- if .GitHub}}
+# Short-lived GitHub App tokens from devboxd, scoped to this container's
+# repositories (none: no token), into ~/.config/gh/hosts.yml (denied to
+# Claude Code's sandbox by modules/claude.nix). The first one now, then on
+# a timer, so access changed in devboxd follows.
+systemctl daemon-reload
+systemctl start devbox-gh-token.service
+systemctl enable --now devbox-gh-token.timer
+{{- else}}
+: # devboxd has no GitHub App
+{{- end}}
+
+step="claude-token"
+status "$step"
+if [[ -s $d/claude-oauth-token ]]; then
+	# zshenv hands /run/user/$UID/claude-oauth-token to Claude Code as a file
+	# descriptor (modules/zsh.nix); the sandbox denies that path. The copy in
+	# /var/lib/devbox stays root-only and is put back whenever the runtime
+	# directory is (re)created: at boot through linger, or at login.
+	dropin=/etc/systemd/system/user-runtime-dir@$uid.service.d
+	mkdir -p "$dropin"
+	cat >"$dropin/devbox-claude-token.conf" <<EOF
+[Service]
+ExecStartPost=/usr/bin/install -o $uid -g $gid -m 0600 $d/claude-oauth-token /run/user/$uid/claude-oauth-token
+EOF
+	systemctl daemon-reload
+	if [[ -d /run/user/$uid ]]; then
+		install -o "$uid" -g "$gid" -m 0600 "$d/claude-oauth-token" "/run/user/$uid/claude-oauth-token"
+	fi
+	loginctl enable-linger "$user"
+fi
+
+step="done"
+status ready

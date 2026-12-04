@@ -22,6 +22,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       home-manager,
       ...
@@ -119,11 +120,15 @@
         nixpkgs.lib.listToAttrs (machineConfigs ++ configs)
       );
 
-      # `nix flake check` builds every role configuration native to the
-      # checking machine (machine aliases would only repeat them).
+      # `nix flake check` builds devboxd (running its tests) and every role
+      # configuration native to the checking machine (machine aliases would
+      # only repeat them).
       checks = forAllSystems (
         system:
-        nixpkgs.lib.listToAttrs (
+        {
+          devboxd = self.packages.${system}.devboxd;
+        }
+        // nixpkgs.lib.listToAttrs (
           map (c: {
             name = "home-" + nixpkgs.lib.replaceStrings [ "@" ] [ "-" ] c.name;
             value = (mkHome c.value.user c.value.role).activationPackage;
@@ -131,10 +136,11 @@
         )
       );
 
-      # Pinned Home Manager CLI, used by bootstrap.sh.
+      # Pinned Home Manager CLI, used by bootstrap.sh; devboxd (devboxd/README.md).
       packages = forAllSystems (system: {
         home-manager = home-manager.packages.${system}.home-manager;
         default = home-manager.packages.${system}.home-manager;
+        devboxd = nixpkgs.legacyPackages.${system}.callPackage ./devboxd/package.nix { };
       });
 
       # `nix flake init -t dotfiles#devshell` (registry entry in
