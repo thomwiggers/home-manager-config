@@ -10,8 +10,9 @@
 # it sees, so specific blocks must come before the defaults.
 { lib, ... }:
 let
-  # Upstream's order from openbsd/src 1bccee5 (myproposal.h 1.84): ML-DSA-44
-  # + Ed25519 hybrid first, then ECDSA P-384.
+  # Based on openbsd/src 1bccee5 (myproposal.h 1.84): ML-DSA-44 + Ed25519
+  # hybrid first, then ECDSA P-384. Unlike upstream, plain ssh-ed25519 also
+  # comes after P-384.
   sigAlgs = lib.concatStringsSep "," [
     "ssh-mldsa44-ed25519-cert"
     "ecdsa-sha2-nistp384-cert-v01@openssh.com"
@@ -23,9 +24,9 @@ let
     "webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
     "rsa-sha2-512-cert-v01@openssh.com"
     "rsa-sha2-256-cert-v01@openssh.com"
-    "ssh-ed25519"
     "ssh-mldsa44-ed25519"
     "ecdsa-sha2-nistp384"
+    "ssh-ed25519"
     "ecdsa-sha2-nistp256"
     "ecdsa-sha2-nistp521"
     "sk-ssh-ed25519@openssh.com"
