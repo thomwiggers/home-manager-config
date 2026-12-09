@@ -26,7 +26,7 @@ jobs:
       # cache.nixos.org (e.g. Darwin Swift builds lagging on Hydra) are done
       # once and reach the machines too. Push needs CACHIX_AUTH_TOKEN; without
       # it (e.g. Dependabot and update-flake-lock.yaml PRs) the cache is only read.
-      - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866 # v17
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
         with:
           name: thomwiggers
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
