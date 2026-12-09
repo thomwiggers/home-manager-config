@@ -37,12 +37,9 @@ let
 
   # Based on openbsd/src 1bccee5 (myproposal.h 1.84): ML-DSA-44 + Ed25519
   # hybrid first, then ECDSA P-384. Unlike upstream, plain ssh-ed25519 also
-  # comes after P-384. ML-DSA under both its upstream names and the
-  # @openssh.com ones that macOS's OpenSSH 10.5 knows; the filter keeps
-  # whichever the ssh here supports.
+  # comes after P-384.
   sigAlgs = [
     "ssh-mldsa44-ed25519-cert"
-    "ssh-mldsa44-ed25519-cert-v01@openssh.com"
     "ecdsa-sha2-nistp384-cert-v01@openssh.com"
     "ssh-ed25519-cert-v01@openssh.com"
     "ecdsa-sha2-nistp256-cert-v01@openssh.com"
@@ -53,7 +50,6 @@ let
     "rsa-sha2-512-cert-v01@openssh.com"
     "rsa-sha2-256-cert-v01@openssh.com"
     "ssh-mldsa44-ed25519"
-    "ssh-mldsa44-ed25519@openssh.com"
     "ecdsa-sha2-nistp384"
     "ssh-ed25519"
     "ecdsa-sha2-nistp256"
