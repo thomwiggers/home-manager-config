@@ -8,12 +8,37 @@
 # set nothing the blocks below do), the specific blocks, then `Host *` last
 # (Home Manager always writes the "*" block last). ssh takes the first value
 # it sees, so specific blocks must come before the defaults.
-{ lib, ... }:
+#
+# Algorithm lists: ssh rejects the whole config on one algorithm name it
+# doesn't know, even in a Host block that doesn't match or an Include. Not
+# every ssh is the Nix one: the Rex app's server on macOS gets launchd's PATH
+# and runs /usr/bin/ssh. So activation writes ~/.ssh/config.algorithms with
+# only the names every ssh here (Nix and /usr/bin) supports, in this order,
+# and `Host *` includes it. A newer system ssh needs a switch to pick up
+# more names (hm-update runs daily).
+{ lib, pkgs, ... }:
 let
+  # PQ hybrids, then P-384, then the rest.
+  kexAlgs = [
+    "mlkem768x25519-sha256"
+    "mlkem768nistp256-sha256"
+    "sntrup761x25519-sha512"
+    "sntrup761x25519-sha512@openssh.com"
+    "ecdh-sha2-nistp384"
+    "curve25519-sha256"
+    "curve25519-sha256@libssh.org"
+    "ecdh-sha2-nistp256"
+    "ecdh-sha2-nistp521"
+    "diffie-hellman-group-exchange-sha256"
+    "diffie-hellman-group16-sha512"
+    "diffie-hellman-group18-sha512"
+    "diffie-hellman-group14-sha256"
+  ];
+
   # Based on openbsd/src 1bccee5 (myproposal.h 1.84): ML-DSA-44 + Ed25519
   # hybrid first, then ECDSA P-384. Unlike upstream, plain ssh-ed25519 also
   # comes after P-384.
-  sigAlgs = lib.concatStringsSep "," [
+  sigAlgs = [
     "ssh-mldsa44-ed25519-cert"
     "ecdsa-sha2-nistp384-cert-v01@openssh.com"
     "ssh-ed25519-cert-v01@openssh.com"
@@ -34,6 +59,13 @@ let
     "webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
     "rsa-sha2-512"
     "rsa-sha2-256"
+  ];
+
+  # Keyword, `ssh -Q` query, names.
+  algorithms = [
+    [ "KexAlgorithms" "kex" kexAlgs ]
+    [ "HostKeyAlgorithms" "key-sig" sigAlgs ]
+    [ "PubkeyAcceptedAlgorithms" "key-sig" sigAlgs ]
   ];
 in
 {
@@ -63,26 +95,9 @@ in
         ControlPath = "~/.ssh/sockets/%C";
         TCPKeepAlive = "yes";
         ServerAliveInterval = 20;
-        # PQ hybrids, then P-384, then the rest. Names need OpenSSH >= 10.6
-        # (openssh in packages.nix); older ssh rejects the whole file.
-        # In Host * so config.private can override per host.
-        KexAlgorithms = lib.concatStringsSep "," [
-          "mlkem768x25519-sha256"
-          "mlkem768nistp256-sha256"
-          "sntrup761x25519-sha512"
-          "sntrup761x25519-sha512@openssh.com"
-          "ecdh-sha2-nistp384"
-          "curve25519-sha256"
-          "curve25519-sha256@libssh.org"
-          "ecdh-sha2-nistp256"
-          "ecdh-sha2-nistp521"
-          "diffie-hellman-group-exchange-sha256"
-          "diffie-hellman-group16-sha512"
-          "diffie-hellman-group18-sha512"
-          "diffie-hellman-group14-sha256"
-        ];
-        HostKeyAlgorithms = sigAlgs;
-        PubkeyAcceptedAlgorithms = sigAlgs;
+        # KexAlgorithms, HostKeyAlgorithms, PubkeyAcceptedAlgorithms; see
+        # the top. In Host * so config.private can override per host.
+        Include = "config.algorithms";
       };
 
       # No connection sharing for GitHub.
@@ -113,5 +128,55 @@ in
   home.activation.sshSocketsDir = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run mkdir -p "$HOME/.ssh/sockets"
     run chmod 700 "$HOME/.ssh" "$HOME/.ssh/sockets"
+  '';
+
+  home.activation.sshAlgorithms = lib.hm.dag.entryAfter [ "sshSocketsDir" ] ''
+    # Prints the names in $2.. that every ssh here lists for `ssh -Q $1`,
+    # comma-separated, in order.
+    sshSupported() {
+      local query=$1 ssh known name kept
+      shift
+      local names=("$@")
+      for ssh in ${lib.getExe' pkgs.openssh "ssh"} /usr/bin/ssh; do
+        [[ -x $ssh ]] || continue
+        known=$("$ssh" -Q "$query") || continue
+        kept=()
+        for name in "''${names[@]}"; do
+          grep -qxF -- "$name" <<<"$known" && kept+=("$name")
+        done
+        names=("''${kept[@]}")
+      done
+      (IFS=,; printf '%s' "''${names[*]}")
+    }
+
+    sshAlgs=$(
+      echo "# Written by Home Manager activation (modules/ssh.nix)."
+      ${lib.concatMapStrings (
+        a:
+        let
+          keyword = builtins.elemAt a 0;
+          query = builtins.elemAt a 1;
+          names = builtins.elemAt a 2;
+        in
+        ''
+          list=$(sshSupported ${query} ${lib.escapeShellArgs names})
+          [[ -n $list ]] && echo "${keyword} $list"
+        ''
+      ) algorithms}
+      true
+    )
+
+    sshAlgsFile=$HOME/.ssh/config.algorithms
+    if [[ $(cat "$sshAlgsFile" 2>/dev/null) != "$sshAlgs" ]]; then
+      if [[ -v DRY_RUN ]]; then
+        echo "would write $sshAlgsFile"
+      else
+        printf '%s\n' "$sshAlgs" > "$sshAlgsFile.tmp"
+        chmod 644 "$sshAlgsFile.tmp"
+        mv -f "$sshAlgsFile.tmp" "$sshAlgsFile"
+      fi
+    fi
+    unset -f sshSupported
+    unset sshAlgs sshAlgsFile list
   '';
 }
