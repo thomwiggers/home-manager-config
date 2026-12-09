@@ -23,6 +23,7 @@
     ./modules/ghostty.nix
     ./modules/rex.nix
     ./modules/scripts.nix
+    ./modules/drop.nix
     ./modules/auto-update.nix
   ];
 
