@@ -15,24 +15,22 @@
 # app's server on macOS gets launchd's PATH and runs /usr/bin/ssh (OpenSSH
 # 10.5 has ssh-mldsa44-ed25519@openssh.com, a different algorithm from
 # 10.6's ssh-mldsa44-ed25519).
-#  - Signatures: each ssh's own default, minus P-256, so ML-DSA is used
-#    wherever that ssh has it.
+#  - Signatures: each ssh's own default, minus standalone 256-bit ECC, so
+#    ML-DSA (an Ed25519 hybrid) is used wherever that ssh has it.
 #  - Kex: our order. Activation writes ~/.ssh/config.algorithms with the
 #    names every ssh here (Nix and /usr/bin) supports, and `Host *` includes
 #    it. A newer system ssh needs a switch to pick up more names (hm-update
 #    runs daily).
 { lib, pkgs, ... }:
 let
-  # PQ hybrids, then P-384, then the rest.
+  # PQ hybrids, then P-384, then the rest. No standalone 256-bit ECC
+  # (X25519, P-256); in a hybrid it's fine.
   kexAlgs = [
     "mlkem768x25519-sha256"
     "mlkem768nistp256-sha256"
     "sntrup761x25519-sha512"
     "sntrup761x25519-sha512@openssh.com"
     "ecdh-sha2-nistp384"
-    "curve25519-sha256"
-    "curve25519-sha256@libssh.org"
-    "ecdh-sha2-nistp256"
     "ecdh-sha2-nistp521"
     "diffie-hellman-group-exchange-sha256"
     "diffie-hellman-group16-sha512"
@@ -69,8 +67,9 @@ in
         ServerAliveInterval = 20;
         # In Host * so config.private can override per host; see the top.
         Include = "config.algorithms";
-        # No P-256 host keys.
-        HostKeyAlgorithms = "-*nistp256*";
+        # No standalone 256-bit ECC host keys (P-256, Ed25519). Not
+        # -*ed25519*: that would take ssh-mldsa44-ed25519 as well.
+        HostKeyAlgorithms = "-*nistp256*,ssh-ed25519*,sk-ssh-ed25519*";
         # No P-256 for our own keys either, except security keys: the macOS
         # keychain SK provider (SSH_SK_PROVIDER) only makes P-256 keys.
         PubkeyAcceptedAlgorithms = "-ecdsa-sha2-nistp256*";
