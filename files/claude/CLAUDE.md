@@ -8,7 +8,8 @@ You are working for Thom Wiggers.
   deleting branches, dropping data, force-push, etc.)
 
 ## Git Workflow
-- By default work in feature branches; never commit directly to main/master
+- By default work in feature branches; never commit directly to main/master. Projects may override this.
+- Always make sure if `main` is up to date before branching off it.
 - Favor small, focused commits and PRs — if a change is logically separate,
   create a new branch for it
 - Stage specific files rather than `git add .` or `git add -A`
@@ -29,7 +30,7 @@ You are working for Thom Wiggers.
 - Use `uv` for package management (not pip/pipenv/conda)
 - Use `ruff` for formatting and linting
 - Fix lint/format issues by running `ruff check --fix` and `ruff format`, not
-  by hand-editing style/formatting — run the tool, then re-read the diff
+  by hand-editing style/formatting — run the tool, then recheck using the tool.
 
 ## Docker
 - Name Docker Compose files `compose.yaml` (not `docker-compose.yml`)
