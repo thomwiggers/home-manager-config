@@ -12,13 +12,27 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/build.yaml
+    with:
+      os: ubuntu-latest
     # Passed explicitly rather than inherited: the build needs only this one.
     # Lock bumps from update-flake-lock.yaml are unreviewed, so they only read
     # the cache, as Dependabot PRs (which get no secrets) do.
     secrets:
       CACHIX_AUTH_TOKEN: ${{ github.event.pull_request.user.login != format('{0}[bot]', vars.FLAKE_UPDATE_APP_SLUG) && secrets.CACHIX_AUTH_TOKEN || '' }}
 
-  # Merge Dependabot and update-flake-lock.yaml PRs once every build has
+  # Optional: hosted macOS runners are short, and a job that gets none is
+  # cancelled after 15 minutes. automerge doesn't wait for it, and the main
+  # ruleset shouldn't require it.
+  build-macos:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yaml
+    with:
+      os: macos-latest
+    secrets:
+      CACHIX_AUTH_TOKEN: ${{ github.event.pull_request.user.login != format('{0}[bot]', vars.FLAKE_UPDATE_APP_SLUG) && secrets.CACHIX_AUTH_TOKEN || '' }}
+
+  # Merge Dependabot and update-flake-lock.yaml PRs once the Linux build has
   # passed. Lives here rather than relying on GitHub auto-merge, so it can't
   # merge before CI without branch protection.
   automerge:
