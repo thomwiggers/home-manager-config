@@ -10,12 +10,17 @@
 # it sees, so specific blocks must come before the defaults.
 #
 # Algorithm lists: ssh rejects the whole config on one algorithm name it
-# doesn't know, even in a Host block that doesn't match or an Include. Not
-# every ssh is the Nix one: the Rex app's server on macOS gets launchd's PATH
-# and runs /usr/bin/ssh. So activation writes ~/.ssh/config.algorithms with
-# only the names every ssh here (Nix and /usr/bin) supports, in this order,
-# and `Host *` includes it. A newer system ssh needs a switch to pick up
-# more names (hm-update runs daily).
+# doesn't know, even in a Host block that doesn't match or an Include; only
+# `-` (removal) lists go unchecked. Not every ssh is the Nix one: the Rex
+# app's server on macOS gets launchd's PATH and runs /usr/bin/ssh (OpenSSH
+# 10.5 has ssh-mldsa44-ed25519@openssh.com, a different algorithm from
+# 10.6's ssh-mldsa44-ed25519).
+#  - Signatures: each ssh's own default, minus P-256, so ML-DSA is used
+#    wherever that ssh has it.
+#  - Kex: our order. Activation writes ~/.ssh/config.algorithms with the
+#    names every ssh here (Nix and /usr/bin) supports, and `Host *` includes
+#    it. A newer system ssh needs a switch to pick up more names (hm-update
+#    runs daily).
 { lib, pkgs, ... }:
 let
   # PQ hybrids, then P-384, then the rest.
@@ -33,39 +38,6 @@ let
     "diffie-hellman-group16-sha512"
     "diffie-hellman-group18-sha512"
     "diffie-hellman-group14-sha256"
-  ];
-
-  # Based on openbsd/src 1bccee5 (myproposal.h 1.84): ML-DSA-44 + Ed25519
-  # hybrid first, then ECDSA P-384. Unlike upstream, plain ssh-ed25519 also
-  # comes after P-384.
-  sigAlgs = [
-    "ssh-mldsa44-ed25519-cert"
-    "ecdsa-sha2-nistp384-cert-v01@openssh.com"
-    "ssh-ed25519-cert-v01@openssh.com"
-    "ecdsa-sha2-nistp256-cert-v01@openssh.com"
-    "ecdsa-sha2-nistp521-cert-v01@openssh.com"
-    "sk-ssh-ed25519-cert-v01@openssh.com"
-    "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
-    "webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
-    "rsa-sha2-512-cert-v01@openssh.com"
-    "rsa-sha2-256-cert-v01@openssh.com"
-    "ssh-mldsa44-ed25519"
-    "ecdsa-sha2-nistp384"
-    "ssh-ed25519"
-    "ecdsa-sha2-nistp256"
-    "ecdsa-sha2-nistp521"
-    "sk-ssh-ed25519@openssh.com"
-    "sk-ecdsa-sha2-nistp256@openssh.com"
-    "webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
-    "rsa-sha2-512"
-    "rsa-sha2-256"
-  ];
-
-  # Keyword, `ssh -Q` query, names.
-  algorithms = [
-    [ "KexAlgorithms" "kex" kexAlgs ]
-    [ "HostKeyAlgorithms" "key-sig" sigAlgs ]
-    [ "PubkeyAcceptedAlgorithms" "key-sig" sigAlgs ]
   ];
 in
 {
@@ -95,9 +67,13 @@ in
         ControlPath = "~/.ssh/sockets/%C";
         TCPKeepAlive = "yes";
         ServerAliveInterval = 20;
-        # KexAlgorithms, HostKeyAlgorithms, PubkeyAcceptedAlgorithms; see
-        # the top. In Host * so config.private can override per host.
+        # In Host * so config.private can override per host; see the top.
         Include = "config.algorithms";
+        # No P-256 host keys.
+        HostKeyAlgorithms = "-*nistp256*";
+        # No P-256 for our own keys either, except security keys: the macOS
+        # keychain SK provider (SSH_SK_PROVIDER) only makes P-256 keys.
+        PubkeyAcceptedAlgorithms = "-ecdsa-sha2-nistp256*";
       };
 
       # No connection sharing for GitHub.
@@ -131,40 +107,23 @@ in
   '';
 
   home.activation.sshAlgorithms = lib.hm.dag.entryAfter [ "sshSocketsDir" ] ''
-    # Prints the names in $2.. that every ssh here lists for `ssh -Q $1`,
-    # comma-separated, in order.
-    sshSupported() {
-      local query=$1 ssh known name kept
-      shift
-      local names=("$@")
-      for ssh in ${lib.getExe' pkgs.openssh "ssh"} /usr/bin/ssh; do
-        [[ -x $ssh ]] || continue
-        known=$("$ssh" -Q "$query") || continue
-        kept=()
-        for name in "''${names[@]}"; do
-          grep -qxF -- "$name" <<<"$known" && kept+=("$name")
-        done
-        names=("''${kept[@]}")
+    # The names in kexAlgs that every ssh here lists in `ssh -Q kex`, in
+    # order.
+    kex=(${lib.escapeShellArgs kexAlgs})
+    for ssh in ${lib.getExe' pkgs.openssh "ssh"} /usr/bin/ssh; do
+      [[ -x $ssh ]] || continue
+      known=$("$ssh" -Q kex) || continue
+      kept=()
+      for name in "''${kex[@]}"; do
+        grep -qxF -- "$name" <<<"$known" && kept+=("$name")
       done
-      (IFS=,; printf '%s' "''${names[*]}")
-    }
+      kex=("''${kept[@]}")
+    done
 
-    sshAlgs=$(
-      echo "# Written by Home Manager activation (modules/ssh.nix)."
-      ${lib.concatMapStrings (
-        a:
-        let
-          keyword = builtins.elemAt a 0;
-          query = builtins.elemAt a 1;
-          names = builtins.elemAt a 2;
-        in
-        ''
-          list=$(sshSupported ${query} ${lib.escapeShellArgs names})
-          [[ -n $list ]] && echo "${keyword} $list"
-        ''
-      ) algorithms}
-      true
-    )
+    sshAlgs="# Written by Home Manager activation (modules/ssh.nix)."
+    if (( ''${#kex[@]} )); then
+      sshAlgs+=$'\n'"KexAlgorithms $(IFS=,; echo "''${kex[*]}")"
+    fi
 
     sshAlgsFile=$HOME/.ssh/config.algorithms
     if [[ $(cat "$sshAlgsFile" 2>/dev/null) != "$sshAlgs" ]]; then
@@ -176,7 +135,6 @@ in
         mv -f "$sshAlgsFile.tmp" "$sshAlgsFile"
       fi
     fi
-    unset -f sshSupported
-    unset sshAlgs sshAlgsFile list
+    unset kex ssh known kept name sshAlgs sshAlgsFile
   '';
 }
