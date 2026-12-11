@@ -133,7 +133,8 @@
       };
       interactive.diffFilter = "delta --color-only";
       delta = {
-        syntax-theme = "Visual Studio Dark+";
+        # No syntax-theme: delta queries the terminal's background
+        # (detect-dark-light = auto) and picks a light or dark default.
         navigate = true;
         features = "line-numbers";
         hyperlinks = true;
