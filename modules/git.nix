@@ -133,9 +133,11 @@
       };
       interactive.diffFilter = "delta --color-only";
       delta = {
-        # "Visual Studio Dark+" was dropped from bat for lack of a licence
-        # (sharkdp/bat#2986), so newer delta builds warn about it.
-        syntax-theme = "OneHalfDark";
+        # "ansi" takes its colours from the terminal palette, so it reads in
+        # both light and dark mode (Rex included); delta picks the +/- line
+        # backgrounds by querying the terminal (detect-dark-light = auto).
+        # Replaces "Visual Studio Dark+", which bat dropped (sharkdp/bat#2986).
+        syntax-theme = "ansi";
         navigate = true;
         features = "line-numbers";
         hyperlinks = true;
