@@ -68,12 +68,6 @@
         branch-name = "!git rev-parse --abbrev-ref HEAD";
         publish = "!git push -u origin $(git branch-name)";
       };
-      color = {
-        diff = "auto";
-        status = "auto";
-        branch = "auto";
-        ui = "auto";
-      };
       "color \"branch\"" = {
         current = "yellow reverse";
         local = "yellow";
@@ -94,30 +88,37 @@
         # Not left to $EDITOR, which is unset outside our shells (systemd, launchd, GUI apps).
         editor = "nvim";
         eol = "lf";
-        autocrlf = false;
-        whitespace = "trailing-space";
         pager = "delta";
       };
       apply.whitespace = "fix";
       mergetool.keepBackup = false;
       # log fixed conflicts
-      rerere.enabled = true;
-      help.autocorrect = 1;
-      diff.colorMoved = "default";
+      rerere = {
+        enabled = true;
+        autoUpdate = true;
+      };
+      help.autocorrect = "prompt";
+      diff = {
+        colorMoved = "default";
+        algorithm = "histogram";
+      };
+      fetch.prune = true;
+      branch.sort = "-committerdate";
+      tag.sort = "version:refname";
+      column.ui = "auto";
+      commit.verbose = true;
       "diff \"exif\"".textconv = "exiftool";
       github.user = "thomwiggers";
       push = {
-        default = "simple";
         autoSetupRemote = true;
+        followTags = true;
       };
       merge = {
         tool = "nvimdiff";
-        conflictstyle = "diff3";
+        conflictstyle = "zdiff3";
       };
-      commit.gpgsign = false;
+      # Also turns on fetch.fsckobjects and receive.fsckobjects.
       transfer.fsckobjects = true;
-      fetch.fsckobjects = true;
-      receive.fsckobjects = true;
       branch.autoSetupRebase = "local";
       pull = {
         ff = "only";
@@ -126,6 +127,8 @@
       rebase = {
         missingCommitsCheck = "error";
         autoStash = true;
+        autoSquash = true;
+        updateRefs = true;
       };
       submodule = {
         fetchJobs = 0;
@@ -181,26 +184,16 @@
 
       # behavior
       utf8-strings = true;
-      no-emit-version = true;
       no-comments = true;
       keyid-format = "0xlong";
       with-fingerprint = true;
       list-options = "show-uid-validity";
       verify-options = "show-uid-validity";
-      use-agent = true;
 
-      # keyserver
-      keyserver-options = [
-        "no-honor-keyserver-url"
-        "include-revoked"
-        "no-auto-key-retrieve"
-      ];
+      # keyserver (no-honor-keyserver-url and include-revoked are defaults)
+      keyserver-options = "no-auto-key-retrieve";
 
-      # algorithm and ciphers
-      personal-cipher-preferences = "AES256 AES192 AES CAST5";
-      personal-digest-preferences = "SHA256 SHA512 SHA384 SHA224";
-      cert-digest-algo = "SHA256";
-      default-preference-list = "SHA256 SHA512 SHA384 SHA224 AES256 AES192 AES CAST5 ZLIB BZIP2 ZIP Uncompressed";
+      # Cipher/digest preferences are left to gpg's defaults (no CAST5/SHA224).
 
       # Options
       ask-cert-level = true;
