@@ -133,7 +133,9 @@
       };
       interactive.diffFilter = "delta --color-only";
       delta = {
-        syntax-theme = "Visual Studio Dark+";
+        # "Visual Studio Dark+" was dropped from bat for lack of a licence
+        # (sharkdp/bat#2986), so newer delta builds warn about it.
+        syntax-theme = "OneHalfDark";
         navigate = true;
         features = "line-numbers";
         hyperlinks = true;
