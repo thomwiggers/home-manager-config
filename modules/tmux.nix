@@ -1,25 +1,26 @@
 # tmux. Ported from dot_tmux.conf. The module always writes its own option
-# block, so every value it emits is pinned to tmux's built-in default (what the
-# old config got by not setting it). All plugins were commented out; none are
-# installed.
+# block, so every value it emits is pinned, mostly to tmux's built-in default
+# (what the old config got by not setting it). All plugins were commented
+# out; none are installed.
 { config, ... }:
 {
   programs.tmux = {
     enable = true;
     terminal = "xterm-256color";
-    historyLimit = 10000;
+    historyLimit = 50000;
     # tmux otherwise starts $SHELL, which is still bash when the login shell
     # wasn't switched (and always under nix-user-chroot, entered from bash).
     shell = "${config.home.profileDirectory}/bin/zsh";
 
-    # Pinned tmux built-in defaults.
+    # Pinned tmux built-in defaults, except focusEvents.
     baseIndex = 0;
     clock24 = true;
     escapeTime = 10;
     # tmux picks vi keys when $EDITOR contains "vi" (EDITOR=nvim).
     keyMode = "vi";
     mouse = false;
-    focusEvents = false;
+    # Neovim's checkhealth asks for it (autoread, FocusGained).
+    focusEvents = true;
     aggressiveResize = false;
     # Don't move the socket to $XDG_RUNTIME_DIR via TMUX_TMPDIR.
     secureSocket = false;
