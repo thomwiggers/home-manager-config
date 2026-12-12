@@ -1,8 +1,8 @@
 # tmux. Ported from dot_tmux.conf. The module always writes its own option
 # block, so every value it emits is pinned, mostly to tmux's built-in default
 # (what the old config got by not setting it). All plugins were commented
-# out; none are installed.
-{ config, ... }:
+# out; minimal-tmux-status is the only one now.
+{ config, pkgs, ... }:
 {
   programs.tmux = {
     enable = true;
@@ -24,6 +24,22 @@
     aggressiveResize = false;
     # Don't move the socket to $XDG_RUNTIME_DIR via TMUX_TMPDIR.
     secureSocket = false;
+
+    # Status bar (powerline went with the chezmoi port). Colours are ANSI
+    # names, not hex, so the bar follows Rex's light and dark palettes.
+    plugins = [
+      {
+        plugin = pkgs.tmuxPlugins.minimal-tmux-status;
+        extraConfig = ''
+          set -g @minimal-tmux-bg "blue"
+          set -g @minimal-tmux-fg "black"
+          set -g @minimal-tmux-justify "left"
+          set -g @minimal-tmux-status-right "#S | #h"
+          # The default zoom icon is a Nerd Font glyph.
+          set -g @minimal-tmux-expanded-icon " Z"
+        '';
+      }
+    ];
 
     extraConfig = ''
       # Lets run-shell and friends find Nix-installed tools.
