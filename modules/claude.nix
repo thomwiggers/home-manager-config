@@ -146,7 +146,7 @@ let
         "network": {
           ${nixSocket}
           "tlsTerminate": {},
-          "allowedDomains": ["*", "api.github.com", "github.com", "uploads.github.com"]
+          "allowedDomains": ["*"]
         },
         "filesystem": {
           "allowRead": [
@@ -242,11 +242,6 @@ let
       --argjson weaker "$weaker" '
       . * $defaults
       | .sandbox.enableWeakerNestedSandbox = $weaker
-      # Older versions of this template wrote these to the wrong level; the
-      # sandbox only reads sandbox.filesystem.allowRead/allowWrite.
-      | del(.sandbox.allowRead, .sandbox.allowWrite)
-      # Caveman plugin was previously enabled by this template; remove it.
-      | del(.enabledPlugins["caveman@caveman"], .extraKnownMarketplaces.caveman)
       | .permissions.allow = (((.permissions.allow // []) + $allow) | unique)
       | if ($sandbox_write | length) > 0
         then .sandbox.filesystem.allowWrite = (((.sandbox.filesystem.allowWrite // []) + $sandbox_write) | unique)

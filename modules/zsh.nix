@@ -16,12 +16,8 @@ in
   home.sessionVariables = {
     EDITOR = "nvim";
 
-    DOCKER_BUILDKIT = "1";
-    COMPOSE_DOCKER_CLI_BUILD = "1";
-
     CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1";
 
-    XZ_DEFAULTS = "-T0";
     ZSTD_CLEVEL = "6";
     ZSTD_NBTHREADS = "0";
 
@@ -102,8 +98,6 @@ in
       "INTERACTIVE_COMMENTS" # allow # comments in interactive commands (pasted snippets)
       "NO_BG_NICE" # don't lower priority of background jobs
       "NO_HUP" # don't kill background jobs when the shell exits
-      "NO_LIST_BEEP" # don't beep on ambiguous completions
-      "NO_HIST_BEEP" # don't beep when navigating past history bounds
       "NO_BEEP" # disable all beeping globally
       "LOCAL_OPTIONS" # options set inside a function are restored on return
       "LOCAL_TRAPS" # traps set inside a function are restored on return
@@ -112,14 +106,14 @@ in
       "CORRECT" # suggest corrections for mistyped commands
       "COMPLETE_IN_WORD" # allow tab completion from anywhere within a word, not just the end
       "HIST_REDUCE_BLANKS" # strip superfluous whitespace from history entries
-      "MULTIBYTE" # enable multibyte character support (e.g. UTF-8)
       "COMBINING_CHARS" # treat combining characters (e.g. diacritics) as part of the base character
       "COMPLETE_ALIASES" # treat aliases as distinct commands for completion purposes
     ];
 
     history = {
-      size = 10000; # number of commands kept in memory for the current session
-      save = 10000; # number of commands written to the history file on disk
+      size = 100000; # number of commands kept in memory for the current session
+      save = 100000; # number of commands written to the history file on disk
+      extended = true; # record each command's start time and duration
       path = "${config.home.homeDirectory}/.zsh_history";
       append = true; # append to the history file instead of overwriting it on exit
       share = true; # share history across all active shell sessions in real time

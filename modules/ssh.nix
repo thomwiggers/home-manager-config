@@ -61,10 +61,12 @@ in
       "*" = {
         AddKeysToAgent = "yes";
         ControlMaster = "auto";
-        ControlPersist = "yes";
+        ControlPersist = "4h";
         ControlPath = "~/.ssh/sockets/%C";
         TCPKeepAlive = "yes";
         ServerAliveInterval = 20;
+        # TOFU: add unknown host keys, still refuse changed ones.
+        StrictHostKeyChecking = "accept-new";
         # In Host * so config.private can override per host; see the top.
         Include = "config.algorithms";
         # No standalone 256-bit ECC host keys (P-256, Ed25519). Not
