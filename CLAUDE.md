@@ -2,10 +2,7 @@
 
 Thom's dotfiles: a Nix flake with standalone Home Manager, checked out at
 `~/.config/home-manager` (where `home-manager` looks; `bootstrap.sh` clones
-it there). The chezmoi sources are gone; a machine still on chezmoi
-migrates by running `bootstrap.sh` from its chezmoi checkout (see
-`MIGRATION.md`; `key.txt.age` and bootstrap's reuse of
-`~/.config/chezmoi/key.txt` exist for that).
+it there). `README.md` covers setup, updating and secrets.
 
 ## Git
 
@@ -23,6 +20,7 @@ Commit directly to `main`; stage specific files.
 | `machines/<hostname -s>` | the machine's role; written and committed by `bootstrap.sh` |
 | `bootstrap.sh [role]` (or `curl … | sh`) | Nix (or nix-user-chroot for `chroot`), the Cachix binary cache (multi-user installs), age key, clone to `~/.config/home-manager`, switch, register machine, login shell |
 | `secrets/recipient.txt` | age recipient for new secrets |
+| `key.txt.age` | passphrase-encrypted age identity, decrypted by `bootstrap.sh` |
 
 ## Commands
 
