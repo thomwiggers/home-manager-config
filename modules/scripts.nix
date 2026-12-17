@@ -59,17 +59,6 @@ in
             fi
           fi
         '';
-
-    # Files chezmoi used to write where Home Manager now writes elsewhere.
-    # Left in place they would shadow (~/.tmux.conf) or duplicate
-    # (~/.gitconfig, config.ghostty) the new config.
-    retireChezmoiFiles = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      for f in "$HOME/.gitconfig" "$HOME/.tmux.conf" "${config.xdg.configHome}/ghostty/config.ghostty"; do
-        if [[ -f "$f" && ! -L "$f" ]]; then
-          run mv $VERBOSE_ARG "$f" "$f.hm-bak"
-        fi
-      done
-    '';
   }
   // lib.optionalAttrs isDarwin {
     # Start Apple's container

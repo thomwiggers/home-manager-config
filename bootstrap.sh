@@ -226,14 +226,9 @@ elif [[ ! -s $age_identity ]]; then
 	(
 		umask 077
 		mkdir -p "$(dirname "$age_identity")"
-		if [[ -s $HOME/.config/chezmoi/key.txt ]]; then
-			say "Reusing the age identity chezmoi decrypted"
-			cp "$HOME/.config/chezmoi/key.txt" "$age_identity"
-		else
-			say "Decrypting the age identity (enter its passphrase)"
-			in_nix nix run --inputs-from "$repo" nixpkgs#age -- \
-				--decrypt --output "$age_identity" "$repo/key.txt.age"
-		fi
+		say "Decrypting the age identity (enter its passphrase)"
+		in_nix nix run --inputs-from "$repo" nixpkgs#age -- \
+			--decrypt --output "$age_identity" "$repo/key.txt.age"
 	)
 	chmod 600 "$age_identity"
 fi
@@ -241,8 +236,7 @@ fi
 # --- 3. Home Manager ------------------------------------------------------------
 
 say "Activating $user@$role"
-# -b: files Home Manager would overwrite (e.g. chezmoi-written dotfiles) are
-# kept as <file>.hm-bak.
+# -b: files Home Manager would overwrite are kept as <file>.hm-bak.
 in_nix nix run "$repo#home-manager" -- switch -b hm-bak --flake "$repo#$user@$role"
 # A fresh install has every news item unread; showing them marks them read.
 PAGER=cat in_nix nix run "$repo#home-manager" -- news --flake "$repo#$user@$role" >/dev/null ||

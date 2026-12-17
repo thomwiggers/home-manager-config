@@ -34,12 +34,3 @@ read-only store files: change those here instead.
 
 then add a target in `modules/secret-files.nix`. Never put secrets in Nix:
 the repository is public and the store world-readable.
-
-## Migrating from chezmoi
-
-On a machine still on chezmoi: `git -C ~/.local/share/chezmoi pull`, then
-`~/.local/share/chezmoi/bootstrap.sh [role]`. It reuses
-`~/.config/chezmoi/key.txt`, and files Home Manager takes over are kept as
-`*.hm-bak`. Check a new shell, then `chezmoi purge` and remove
-`~/.gitignore`, `~/.gitattributes`, `~/.zsh/zsh-defer/` and
-`~/.config/chezmoi/`.

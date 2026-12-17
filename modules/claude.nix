@@ -75,8 +75,8 @@ let
         fi
       '';
 
-  # The chezmoi-era key path stays denied: bootstrap.sh copies the identity
-  # from there, and the old copy lingers until chezmoi is purged.
+  # The chezmoi-era key path stays denied: a plaintext copy of the age
+  # identity lingers there on any machine where chezmoi wasn't purged.
   settingsMerge = pkgs.writeShellScript "claude-settings-merge" ''
     set -euo pipefail
 
