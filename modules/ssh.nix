@@ -1,5 +1,4 @@
-# ssh. The old ~/.ssh/config was age-encrypted as a whole. The generic part
-# is native here; host blocks that identify machines (addresses, ports,
+# ssh. Only the generic part is here; host blocks that identify machines (addresses, ports,
 # users) stay in secrets/ssh_config_private.age, decrypted to
 # ~/.ssh/config.private by secrets.nix and pulled in with Include. This repo
 # is public and the store is world-readable, so keep it that way.

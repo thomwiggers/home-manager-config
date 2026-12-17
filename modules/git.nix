@@ -1,6 +1,4 @@
-# git, gh and gpg. Ported from dot_gitconfig.tmpl, dot_gitignore,
-# dot_gitattributes, dot_config/gh/private_config.yml and
-# private_dot_gnupg/gpg.conf.
+# git (with delta), gh and gpg.
 { lib, pkgs, ... }:
 {
   programs.git = {
@@ -175,8 +173,7 @@
     # Keyrings and trustdb stay as they are; only gpg.conf is managed.
     mutableKeys = true;
     mutableTrust = true;
-    # mkForce drops the module's own defaults (s2k-*, no-symkey-cache, ...),
-    # which the old gpg.conf did not set.
+    # mkForce drops the module's own defaults (s2k-*, no-symkey-cache, ...).
     settings = lib.mkForce {
       # The default key to sign with.
       default-key = "C313856D66DA0DDDDC5C6203915D4ED34871E82F";

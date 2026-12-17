@@ -1,7 +1,7 @@
 # Claude Code. ~/.claude.json and ~/.claude/settings.json are rewritten by
-# Claude Code itself, so they can't be store symlinks. As with the old chezmoi
-# modify_ scripts, shared defaults are merged into whatever is there at
-# activation time, without clobbering machine-local state.
+# Claude Code itself, so they can't be store symlinks: shared defaults are
+# merged into whatever is there at activation time, without clobbering
+# machine-local state.
 {
   config,
   lib,

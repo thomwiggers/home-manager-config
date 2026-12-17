@@ -1,7 +1,5 @@
-# tmux. Ported from dot_tmux.conf. The module always writes its own option
-# block, so every value it emits is pinned, mostly to tmux's built-in default
-# (what the old config got by not setting it). All plugins were commented
-# out; minimal-tmux-status is the only one now.
+# tmux. The module always writes its own option block, so every value it
+# emits is pinned, mostly to tmux's built-in default.
 { config, pkgs, ... }:
 {
   programs.tmux = {
@@ -25,8 +23,7 @@
     # Don't move the socket to $XDG_RUNTIME_DIR via TMUX_TMPDIR.
     secureSocket = false;
 
-    # Status bar (powerline went with the chezmoi port). Colours are ANSI
-    # names, not hex, so the bar follows Rex's light and dark palettes.
+    # Status bar. Colours are ANSI names, not hex, so the bar follows Rex's light and dark palettes.
     plugins = [
       {
         plugin = pkgs.tmuxPlugins.minimal-tmux-status;
