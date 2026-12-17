@@ -20,9 +20,6 @@ in
 
     ZSTD_CLEVEL = "6";
     ZSTD_NBTHREADS = "0";
-
-    CLICOLOR = "1";
-    LSCOLORS = "ExGxBxDxCxEgEdxbxgxcxd";
   }
   // lib.optionalAttrs isDarwin {
     SSH_SK_PROVIDER = "/usr/lib/ssh-keychain.dylib";

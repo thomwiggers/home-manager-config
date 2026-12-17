@@ -48,10 +48,6 @@
 
       set -g history-file ~/.tmux/tmux_history
 
-      # resize to smallest _active_ window
-      # incompatible with iterm2
-      #setw -g aggressive-resize on
-
       set-option -g allow-passthrough on
       set-option -g set-titles on
       set-option -g set-titles-string '#T'

@@ -107,7 +107,6 @@
       tag.sort = "version:refname";
       column.ui = "auto";
       commit.verbose = true;
-      "diff \"exif\"".textconv = "exiftool";
       github.user = "thomwiggers";
       push = {
         autoSetupRemote = true;
