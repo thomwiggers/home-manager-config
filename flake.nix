@@ -7,7 +7,7 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # devbox launcher (darwin only); was a chezmoi external with refreshPeriod 1m
+    # devbox launcher (darwin only)
     thom-container = {
       url = "github:thomwiggers/thom-container";
       flake = false;
@@ -27,25 +27,33 @@
       ...
     }@inputs:
     let
-      # One configuration per role. Hosts differ only by OS/arch and whether
-      # they run inside a container; nothing in the old chezmoi setup keyed on
-      # hostname.
+      # One configuration per role: hosts differ only by OS/arch and by how
+      # Nix is installed. Modules branch on the platform themselves.
       roles = {
+        # The Macs.
         darwin = {
           system = "aarch64-darwin";
-          module = ./hosts/darwin.nix;
+          modules = [ ];
         };
+        # x86_64 Linux with a system-wide (daemon) Nix install: Incus/LXC
+        # containers (e.g. `development`) and VMs alike.
         linux = {
           system = "x86_64-linux";
-          module = ./hosts/linux.nix;
+          modules = [ ./modules/linux.nix ];
         };
+        # aarch64 Linux, e.g. devbox (thom-container) under Apple's container.
         linux-arm = {
           system = "aarch64-linux";
-          module = ./hosts/linux-arm.nix;
+          modules = [ ./modules/linux.nix ];
         };
+        # x86_64 Linux without root: Nix runs inside nix-user-chroot with
+        # ~/.nix bind-mounted on /nix (see bootstrap.sh).
         chroot = {
           system = "x86_64-linux";
-          module = ./hosts/chroot.nix;
+          modules = [
+            ./modules/linux.nix
+            { thom.autoUpdate.nixUserChroot = true; }
+          ];
         };
       };
 
@@ -60,9 +68,8 @@
         home-manager.lib.homeManagerConfiguration {
           pkgs = nixpkgs.legacyPackages.${role.system};
           extraSpecialArgs = { inherit inputs; };
-          modules = [
+          modules = role.modules ++ [
             ./home.nix
-            role.module
             (
               { pkgs, ... }:
               {
