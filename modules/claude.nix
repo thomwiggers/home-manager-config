@@ -9,7 +9,9 @@
   ...
 }:
 let
-  cfg = config.thom.claude;
+  # This checkout, which the sandbox may read but not write: hm-update
+  # activates it unsandboxed and trusts its .git/config for what upstream is.
+  dotfilesDir = "~/.config/home-manager";
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
   jq = lib.getExe pkgs.jq;
 
@@ -54,14 +56,12 @@ let
 
   # bubblewrap can't mount a fresh /proc inside unprivileged containers
   # (lxcfs overmounts it under LXC/Incus; Docker and Podman mask parts of
-  # it), so reuse the container's /proc there. thom.container forces the
-  # choice; by default activation asks bubblewrap itself, so the result
-  # follows the machine (VM or container) rather than the role.
+  # it), so reuse the container's /proc there. Activation asks bubblewrap
+  # itself, so the result follows the machine (VM or container) rather than
+  # the role.
   bwrap = lib.getExe pkgs.bubblewrap;
   weakerSandbox =
-    if config.thom.container != null then
-      "weaker=${lib.boolToString config.thom.container}"
-    else if isDarwin then
+    if isDarwin then
       "weaker=false"
     else
       ''
@@ -90,7 +90,7 @@ let
     defaults='{
       "autoUpdatesChannel": "latest",
       "permissions": {
-        "defaultMode": ${builtins.toJSON cfg.defaultMode}
+        "defaultMode": "auto"
       },
       "enabledPlugins": {
         "superpowers@claude-plugins-official": true,
@@ -154,7 +154,7 @@ let
             "~/.gitconfig",
             "~/.gitignore",
             "~/.config/git",
-            ${builtins.toJSON cfg.dotfilesDir}
+            ${builtins.toJSON dotfilesDir}
           ],
           "allowWrite": [
             "~/.cache/nix",
@@ -253,20 +253,7 @@ let
   '';
 in
 {
-  options.thom.claude = {
-    dotfilesDir = lib.mkOption {
-      type = lib.types.str;
-      default = "~/.config/home-manager";
-      description = ''
-        Checkout of this repository, which Claude Code's sandbox may read.
-        Not writable from other projects' sessions: hm-update activates it
-        unsandboxed, and trusts its .git/config for what upstream is.
-        bootstrap.sh clones it here, where home-manager looks by default.
-      '';
-    };
-  };
-
-  config.home.activation.claudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+  home.activation.claudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     thomMergeJson() {
       local target="$1" filter="$2" tmp
       if [[ -v DRY_RUN ]]; then

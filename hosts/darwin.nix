@@ -1,4 +1,3 @@
 { ... }:
 {
-  thom.container = false;
 }
