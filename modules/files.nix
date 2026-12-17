@@ -29,11 +29,6 @@
     recursive = true;
   };
 
-  # Reference dump of Ghostty's defaults; Ghostty only runs on the Macs.
-  xdg.configFile."ghostty/default.config" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-    source = ../files/ghostty/default.config;
-  };
-
   # Apple's container: resolve <name>.devbox for devbox containers. The app
   # rewrites this file, so seed it once instead of linking a read-only store
   # path. Runs before containerSystem, whose `container system start` rewrites
