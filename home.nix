@@ -6,7 +6,6 @@
 }:
 {
   imports = [
-    ./modules/options.nix
     ./modules/nix.nix
     ./modules/flake-registry.nix
     ./modules/files.nix

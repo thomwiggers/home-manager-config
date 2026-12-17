@@ -1,4 +1,4 @@
-# Which encrypted files go where (previously chezmoi encrypted_* sources).
+# Which encrypted files go where (decrypted by secrets.nix).
 {
   config,
   lib,

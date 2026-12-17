@@ -1,8 +1,6 @@
-# zsh + starship. Ported from dot_zshenv.tmpl, dot_zprofile.tmpl and
-# dot_zshrc.tmpl. Home Manager emits its own blocks at fixed mkOrder slots
+# zsh + starship. Home Manager emits its own blocks at fixed mkOrder slots
 # (510 typeset/fpath, 570 completionInit, 910 history, 950 setOptions,
-# 1100 aliases); our fragments are slotted around them so the startup
-# sequence matches the old .zshrc.
+# 1100 aliases); our fragments are slotted around them.
 {
   config,
   lib,
@@ -20,9 +18,6 @@ in
 
     ZSTD_CLEVEL = "6";
     ZSTD_NBTHREADS = "0";
-
-    CLICOLOR = "1";
-    LSCOLORS = "ExGxBxDxCxEgEdxbxgxcxd";
   }
   // lib.optionalAttrs isDarwin {
     SSH_SK_PROVIDER = "/usr/lib/ssh-keychain.dylib";
@@ -118,9 +113,7 @@ in
       append = true; # append to the history file instead of overwriting it on exit
       share = true; # share history across all active shell sessions in real time
       ignoreAllDups = true; # remove all older duplicates when a command is added to history
-      # Module defaults that the old .zshrc did not enable.
-      ignoreDups = false;
-      ignoreSpace = false;
+      ignoreSpace = false; # record commands with a leading space too
     };
 
     shellAliases = {
@@ -142,7 +135,7 @@ in
 
     # The module's completionInit slot (mkOrder 570) is too early:
     # key-bindings.zsh runs `bindkey -e`, which would drop the widgets
-    # compinit binds. As in the old .zshrc, compinit runs last (mkOrder 1450).
+    # compinit binds, so compinit runs last (mkOrder 1450).
     enableCompletion = true;
     completionInit = "";
 

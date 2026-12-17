@@ -1,4 +1,4 @@
-# Replacements for chezmoi's run_ scripts and .chezmoiexternal.toml.
+# Generated files, external scripts and activation hooks.
 {
   config,
   inputs,
@@ -10,7 +10,7 @@ let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
 in
 {
-  # run_after_generate-ls-colors.sh: rendered at build time, read by .zshrc.
+  # LS_COLORS, rendered at build time, read by .zshrc.
   home.file.".cache/ls_colors".source = pkgs.runCommand "ls_colors" { } ''
     ${lib.getExe pkgs.vivid} generate molokai > $out
   '';
@@ -31,7 +31,7 @@ in
   };
 
   home.activation = {
-    # run_after_nvim_sync.sh: sync lazy.nvim plugins quietly; show the
+    # Sync lazy.nvim plugins quietly; show the
     # output only if something went wrong.
     # Needs init.lua linked and git/neovim in the profile.
     nvimLazySync =
@@ -59,20 +59,9 @@ in
             fi
           fi
         '';
-
-    # Files chezmoi used to write where Home Manager now writes elsewhere.
-    # Left in place they would shadow (~/.tmux.conf) or duplicate
-    # (~/.gitconfig, config.ghostty) the new config.
-    retireChezmoiFiles = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      for f in "$HOME/.gitconfig" "$HOME/.tmux.conf" "${config.xdg.configHome}/ghostty/config.ghostty"; do
-        if [[ -f "$f" && ! -L "$f" ]]; then
-          run mv $VERBOSE_ARG "$f" "$f.hm-bak"
-        fi
-      done
-    '';
   }
   // lib.optionalAttrs isDarwin {
-    # run_onchange_after_setup-thom-container.sh: start Apple's container
+    # Start Apple's container
     # system service for devbox. Explicit kernel flag so it doesn't prompt.
     containerSystem = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       container=${lib.getExe' pkgs.container "container"}

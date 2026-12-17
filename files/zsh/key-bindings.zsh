@@ -13,17 +13,6 @@ if (( ${+terminfo[smkx]} )) && (( ${+terminfo[rmkx]} )); then
   }
   zle -N zle-line-init
   zle -N zle-line-finish
-
-  # DECSTR (soft terminal reset) — resets mouse tracking, kitty keyboard
-  # protocol, bracketed paste, and application keypad mode without clearing
-  # the screen. Runs before every prompt so abrupt SSH disconnects (which skip
-  # remote cleanup handlers) don't leave the local terminal in a broken state.
-  autoload -Uz add-zsh-hook
-  function _reset_term() {
-    printf '\e[!p'
-  }
-  add-zsh-hook precmd _reset_term
-  add-zsh-hook zshexit _reset_term
 fi
 
 bindkey -e                                            # Use emacs key bindings
@@ -83,22 +72,3 @@ bindkey '\C-x\C-e' edit-command-line
 
 # file rename magick
 bindkey "^[m" copy-prev-shell-word
-
-# consider emacs keybindings:
-
-#bindkey -e  ## emacs key bindings
-#
-#bindkey '^[[A' up-line-or-search
-#bindkey '^[[B' down-line-or-search
-#bindkey '^[^[[C' emacs-forward-word
-#bindkey '^[^[[D' emacs-backward-word
-#
-#bindkey -s '^X^Z' '%-^M'
-#bindkey '^[e' expand-cmd-path
-#bindkey '^[^I' reverse-menu-complete
-#bindkey '^X^N' accept-and-infer-next-history
-#bindkey '^W' kill-region
-#bindkey '^I' complete-word
-## Fix weird sequence that rxvt produces
-#bindkey -s '^[[Z' '\t'
-#

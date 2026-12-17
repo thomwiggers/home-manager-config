@@ -1,4 +1,4 @@
-# CLI tools, formerly .chezmoidata.toml's Homebrew lists. git, tmux, zsh,
+# CLI tools. git, tmux, zsh,
 # starship, gh and gpg come from their programs.* modules.
 { lib, pkgs, ... }:
 let
