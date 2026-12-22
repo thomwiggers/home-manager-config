@@ -24,7 +24,7 @@ unasked):
 
 If the project has no `.claude/skills/marking-ai-prose-latex/SKILL.md`, also recommend
 installing a project-local copy and committing it, so collaborators' agents follow the
-same convention (this personal skill only exists on this machine). Adapt the copy to
+same convention (this personal skill comes from my dotfiles, which they don't have). Adapt the copy to
 the project: point to where the macro and editor highlighting live instead of the setup
 code, and use its paths and build commands. If `.gitignore` ignores `.claude`, it needs
 `.claude/*` plus `!.claude/skills/` (a negation cannot re-include a path inside an
@@ -126,7 +126,7 @@ slop is easy to miss in review.
 | `\begin{slop}` spanning paragraphs | Fine; one margin note at the start only. Prefer one wrapper per paragraph for reviewability. |
 | Inline math inside slop | Fine; math font is unaffected, only colored. |
 | Macro file shared between documents (e.g. a proof reusing the paper's macros) | Edit the canonical file; symlinks follow, real copies need the same change. |
-| `pzc` missing | Font substitution warning; install URW base35 / `texlive-fontsextra`. `\bfseries` with `pzc` substitutes medium weight (harmless warning). |
+| `pzc` missing | Font substitution warning; install URW base35 / `texlive-fonts-recommended`. `\bfseries` with `pzc` substitutes medium weight (harmless warning). |
 
 ## Verify
 
