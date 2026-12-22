@@ -44,9 +44,10 @@ You are working for Thom Wiggers.
 
 ## Domain Context
 
-I have a PhD in proving security of protocols that give post-quantum cryptography.
+I have a PhD in proving security of protocols to give quantum security.
 Projects frequently involve:
 
+- Construction of protocols
 - Security proofs and formal verification (Tamarin prover)
 - Academic writing and LaTeX
 
