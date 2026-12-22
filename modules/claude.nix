@@ -165,7 +165,7 @@ let
           ]
         }
       },
-      "outputStyle": "concise",
+      "outputStyle": "Concise",
       "agentPushNotifEnabled": true,
       "theme": "auto",
       "tui": "fullscreen",
