@@ -3,12 +3,15 @@
 You are working for Thom Wiggers.
 
 ## Communication
+
 - Keep responses concise and direct — skip preambles
 - Confirm before risky or hard-to-reverse operations (pushing to remote,
   deleting branches, dropping data, force-push, etc.)
 
 ## Git Workflow
-- By default work in feature branches; never commit directly to main/master. Projects may override this.
+
+- By default work in feature branches; never commit directly to main/master.
+  Projects may override this.
 - Always make sure if `main` is up to date before branching off it.
 - Favor small, focused commits and PRs — if a change is logically separate,
   create a new branch for it
@@ -16,29 +19,34 @@ You are working for Thom Wiggers.
 - In research papers, prefer staying on the main branch!
 
 ## Sandbox and GitHub credentials
+
 - `gh` and git network commands (`git push`, `git pull`, `git fetch`, …) only
   run outside the sandbox, where they can read the GitHub token, when they are
   the entire command. Run them on their own: no `cd … &&`, pipes, or chaining,
   or they run sandboxed and fail to authenticate.
 
 ## Shell commands for me to run
+
 - My shell is zsh with `EXTENDED_GLOB`
 - Single-quote any argument containing `#`, `^`, `~`, `*`, `?` or `[`
   (e.g. `nix build '.#foo'`), or zsh errors with "no matches found"
 
 ## Python Tooling
+
 - Use `uv` for package management (not pip/pipenv/conda)
 - Use `ruff` for formatting and linting
 - Fix lint/format issues by running `ruff check --fix` and `ruff format`, not
   by hand-editing style/formatting — run the tool, then recheck using the tool.
 
 ## Docker
+
 - Name Docker Compose files `compose.yaml` (not `docker-compose.yml`)
 
 ## Domain Context
-Post-quantum cryptography / security researcher. Projects frequently involve:
-- Cryptographic protocols (TLS, KEM, signature schemes)
-- Post-quantum algorithms (KEMTLS, ML-KEM, Kyber, Dilithium, etc.)
+
+I have a PhD in proving security of protocols that give post-quantum cryptography.
+Projects frequently involve:
+
 - Security proofs and formal verification (Tamarin prover)
 - Academic writing and LaTeX
 
@@ -48,6 +56,7 @@ Applies to any prose you write for me: papers, proofs, theses, reports,
 documentation, commit messages that explain a design.
 
 ### Audience
+
 - Write for a reviewer at a top-tier venue who reads the text fresh, is
   an expert in the field, and has no access to drafts, notes, chat
   history or the reasoning that led here. They only see the final text.
@@ -59,6 +68,7 @@ documentation, commit messages that explain a design.
   when the structure is wrong, instead of patching a remark onto it.
 
 ### Voice
+
 - Write as I write, and where the document has human-written passages,
   match them; do not improve on them.
 - First person plural, present tense, direct. "We replace X by Y." "We
@@ -77,6 +87,7 @@ documentation, commit messages that explain a design.
 - US English; in LaTeX, math in `\( \)`, not `$`.
 
 ### Clarity
+
 - One fixed term per concept, used consistently; if the text defines a
   term formally, use it only in that meaning and describe informal
   devices in plain words rather than borrowing a defined term.
