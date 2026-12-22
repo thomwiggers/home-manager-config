@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797631142,
-        "narHash": "sha256-c9rrvbLgGgexQwot/5DPVymKy+qTZk0YuGo+g38OV9I=",
+        "lastModified": 1797920665,
+        "narHash": "sha256-yZuW6rHmTeupJsav/wrLQDd98EelpRHY67BN71h4G/A=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "6249d08823f93dc35cb6fdfaeab58acce9de216a",
+        "rev": "69436795f4d77a0db0af50be012a19f746a44517",
         "type": "github"
       },
       "original": {
@@ -43,10 +43,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1796314905,
-        "narHash": "sha256-7YDNiDH3vH76s7b2/gEc3xxwE/7PCCLRVKQFEbDlEYQ=",
+        "lastModified": 1797883982,
+        "narHash": "sha256-PMagWZLYoebw1nVbPOkaR0i7EnpnfqS8SmvKY4l23R4=",
         "type": "tarball",
-        "url": "https://pkgs.superlogical.com/rex/nix/preview/1.0.1-preview.1.tar.gz"
+        "url": "https://pkgs.superlogical.com/rex/nix/preview/1.1.0-preview.2.tar.gz"
       },
       "original": {
         "type": "tarball",
@@ -64,11 +64,11 @@
     "thom-container": {
       "flake": false,
       "locked": {
-        "lastModified": 1796983572,
-        "narHash": "sha256-IayOl29+YaKhuBBfb/2mcaP4q5LGMRcmNjJCffcB/B4=",
+        "lastModified": 1797932223,
+        "narHash": "sha256-h4Ad0lQPIR4iOw6820cZ+DA8tZeE3NMXHdWEeTyZk5I=",
         "owner": "thomwiggers",
         "repo": "thom-container",
-        "rev": "3eca534521ae57c29f7706e6520903444caa5058",
+        "rev": "350a8e08994c65a87f3a033a52e21307844ac41d",
         "type": "github"
       },
       "original": {
