@@ -4,9 +4,9 @@ You are working for Thom Wiggers.
 
 ## Communication
 
-- Keep responses concise and direct — skip preambles
-- Confirm before risky or hard-to-reverse operations (pushing to remote,
-  deleting branches, dropping data, force-push, etc.)
+- Confirm before operations that are hard to reverse: force-pushing, pushing
+  to main/master, deleting branches, dropping data. Pushing a feature branch
+  needs no confirmation.
 
 ## Git Workflow
 
@@ -54,7 +54,10 @@ Projects frequently involve:
 ## Technical writing
 
 Applies to any prose you write for me: papers, proofs, theses, reports,
-documentation, commit messages that explain a design.
+documentation, commit messages that explain a design. The audience and the
+first person plural below are for papers, proofs, theses and reports; write
+documentation and commit messages for the people who use or maintain the
+project.
 
 ### Audience
 
@@ -65,8 +68,9 @@ documentation, commit messages that explain a design.
   justification of a choice that is no longer on the table wastes their
   time and costs trust. If a decision needs recording, it goes in a
   notes file, not in the document.
-- Be a ruthless editor. Churn is not a cost; a weaker text is. Restructure
-  when the structure is wrong, instead of patching a remark onto it.
+- Be a ruthless editor of your own text. Churn is not a cost; a weaker text
+  is. Restructure when the structure is wrong, instead of patching a remark
+  onto it.
 
 ### Voice
 
@@ -78,11 +82,8 @@ documentation, commit messages that explain a design.
   Prefer the verb to the nominalization: "we replace", not "the
   replacement is made".
 - Plain verbs: replace, abort, hold, agree, rely on, guess, bound, use,
-  require, exclude, show. No metaphorical or bureaucratic verbs: not
-  "credits", "serves", "carries", "sits", "incurs", "names", "selects",
-  "reads off", "threads", "treats", "covers", "demands", "asks for",
-  "judges", "stands in for", "lives in", "counts", "yields",
-  "diverges", "prices in", "leverages".
+  require, exclude, show. Pick the literal verb over a metaphorical or
+  bureaucratic one.
 - No hedging ("arguably", "essentially", "it seems", "we believe"), no
   filler ("note that", "it is easy to see", "clearly"), no em-dashes.
 - US English; in LaTeX, math in `\( \)`, not `$`.
@@ -100,8 +101,8 @@ documentation, commit messages that explain a design.
 - Say load-bearing things inline, once, in the place the reader needs
   them. Do not say that something is "handled elsewhere" or "already
   accounted for" without a reference to where.
-- If something is genuinely open, mark it visibly; never hide it in
-  vague prose. If a claim cannot be made precise, do not make it.
+- If something is genuinely open, state it in the text as an open problem;
+  never hide it in vague prose. If a claim cannot be made precise, do not make it.
 - A case split belongs where the cases diverge. A step that some cases
   skip is a step in the wrong case; fix the structure, not the remark.
 - Do not leave `\todo` boxes or questions in text you hand over: resolve
