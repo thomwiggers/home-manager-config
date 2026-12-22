@@ -6,7 +6,7 @@ it there). `README.md` covers setup, updating and secrets.
 
 ## Git
 
-Commit directly to `main`; stage specific files.
+Work on a feature branch and open a PR; stage specific files.
 
 ## Layout
 
@@ -16,7 +16,7 @@ Commit directly to `main`; stage specific files.
 | `home.nix` | module imports (per-role modules are in `roles` in `flake.nix`) |
 | `modules/*.nix` | one module per program |
 | `files/` | static files, linked by `modules/files.nix` |
-| `secrets/*.age` | age-encrypted files; targets in `modules/secret-files.nix`, decrypted at activation by `modules/secrets.nix` |
+| `secrets/*.age` | age-encrypted files; targets in `modules/secret-files.nix` (the `drop` token's in `modules/drop.nix`), decrypted at activation by `modules/secrets.nix` |
 | `machines/<hostname -s>` | the machine's role; written and committed by `bootstrap.sh` |
 | `bootstrap.sh [role]` (or `curl … | sh`) | Nix (or nix-user-chroot for `chroot`), the Cachix binary cache (multi-user installs), age key, clone to `~/.config/home-manager`, switch, register machine, login shell |
 | `secrets/recipient.txt` | age recipient for new secrets |
@@ -36,6 +36,7 @@ Commit directly to `main`; stage specific files.
 - The repo is public and the Nix store world-readable: secrets go in
   `secrets/*.age` (`age -a -r $(cat secrets/recipient.txt)`),
   never in Nix. Don't decrypt secrets in a session.
-- SSH: only generic settings are in `programs.ssh`; host blocks live in
-  `secrets/ssh_config_private.age` (Included). Home Manager writes `Host *` last.
+- SSH: host blocks that identify machines (addresses, ports, users) live in
+  `secrets/ssh_config_private.age` (Included), never in `programs.ssh`. Home
+  Manager writes `Host *` last.
 - `chroot` role: `/nix` exists only inside nix-user-chroot.
