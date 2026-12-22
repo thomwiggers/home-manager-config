@@ -1,4 +1,6 @@
 version: 2
+# The ecosystems run an hour apart: main requires up-to-date branches and
+# automerge (ci.yaml) tries once, so of two simultaneous PRs one gets stuck.
 updates:
   # Bumps flake.lock inputs. thom-container image pushes still dispatch
   # update-flake-lock.yaml for an immediate single-input PR.
@@ -6,6 +8,7 @@ updates:
     directory: /
     schedule:
       interval: daily
+      time: "17:00" # UTC
     groups:
       flake-inputs:
         patterns: ["*"]
@@ -15,6 +18,7 @@ updates:
     directory: /
     schedule:
       interval: daily
+      time: "16:00" # UTC
     groups:
       actions:
         patterns: ["*"]
