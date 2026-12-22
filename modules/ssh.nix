@@ -96,6 +96,8 @@ in
         User = "thom";
         StrictHostKeyChecking = "no";
         UserKnownHostsFile = "/dev/null";
+        ServerAliveInterval = 15;
+        ServerAliveCountMax = 4;
       };
     };
   };
