@@ -25,6 +25,9 @@ or launchd agent) and reports registered machines to healthchecks.io. It
 refuses to switch a dirty or unpushed checkout; test local changes with
 `home-manager switch --flake '~/.config/home-manager#<user>@<role>' -b hm-bak`.
 
+A weekly job (`nix-gc`) deletes generations older than 30 days and collects
+garbage, so rollbacks reach back about a month.
+
 Tools that edit their own config (`gh config set`, gpg) fail on the
 read-only store files: change those here instead.
 
