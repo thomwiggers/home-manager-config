@@ -82,8 +82,8 @@ project.
   Prefer the verb to the nominalization: "we replace", not "the
   replacement is made".
 - Plain verbs: replace, abort, hold, agree, rely on, guess, bound, use,
-  require, exclude, show. Pick the literal verb over a metaphorical or
-  bureaucratic one.
+  require, exclude, show. Use the literal verb for what happens, not a
+  metaphorical or bureaucratic one.
 - No hedging ("arguably", "essentially", "it seems", "we believe"), no
   filler ("note that", "it is easy to see", "clearly"), no em-dashes.
 - US English; in LaTeX, math in `\( \)`, not `$`.

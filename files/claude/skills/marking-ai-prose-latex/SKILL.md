@@ -24,7 +24,7 @@ unasked):
 
 If the project has no `.claude/skills/marking-ai-prose-latex/SKILL.md`, also recommend
 installing a project-local copy and committing it, so collaborators' agents follow the
-same convention (this personal skill comes from my dotfiles, which they don't have). Adapt the copy to
+same convention (collaborators do not have this personal skill). Adapt the copy to
 the project: point to where the macro and editor highlighting live instead of the setup
 code, and use its paths and build commands. If `.gitignore` ignores `.claude`, it needs
 `.claude/*` plus `!.claude/skills/` (a negation cannot re-include a path inside an

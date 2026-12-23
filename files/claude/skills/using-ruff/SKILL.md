@@ -40,3 +40,7 @@ If a project uses ruff (ruff config in `pyproject.toml`, a `ruff.toml`, or a pre
       args: [--fix]
     - id: ruff-format
 ```
+
+## Common Mistakes
+
+- Unpinned ruff version in CI vs local dev — rule sets change between releases, causing "works on my machine" lint diffs. Pin in both `pyproject.toml`/lockfile and pre-commit `rev`.
