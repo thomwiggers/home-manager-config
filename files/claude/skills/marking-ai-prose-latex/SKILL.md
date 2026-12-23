@@ -126,7 +126,7 @@ slop is easy to miss in review.
 | `\begin{slop}` spanning paragraphs | Fine; one margin note at the start only. Prefer one wrapper per paragraph for reviewability. |
 | Inline math inside slop | Fine; math font is unaffected, only colored. |
 | Macro file shared between documents (e.g. a proof reusing the paper's macros) | Edit the canonical file; symlinks follow, real copies need the same change. |
-| `pzc` missing | Font substitution warning; install URW base35 / `texlive-fontsextra`. `\bfseries` with `pzc` substitutes medium weight (harmless warning). |
+| `pzc` missing | Font substitution warning; install URW base35 / `texlive-fonts-recommended`. `\bfseries` with `pzc` substitutes medium weight (harmless warning). |
 
 ## Verify
 
