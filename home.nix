@@ -24,6 +24,7 @@
     ./modules/scripts.nix
     ./modules/drop.nix
     ./modules/auto-update.nix
+    ./modules/gc.nix
   ];
 
   # home.username / home.homeDirectory are set per configuration in flake.nix.
