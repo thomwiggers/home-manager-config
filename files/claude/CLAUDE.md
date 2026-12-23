@@ -78,11 +78,8 @@ documentation, commit messages that explain a design.
   Prefer the verb to the nominalization: "we replace", not "the
   replacement is made".
 - Plain verbs: replace, abort, hold, agree, rely on, guess, bound, use,
-  require, exclude, show. No metaphorical or bureaucratic verbs: not
-  "credits", "serves", "carries", "sits", "incurs", "names", "selects",
-  "reads off", "threads", "treats", "covers", "demands", "asks for",
-  "judges", "stands in for", "lives in", "counts", "yields",
-  "diverges", "prices in", "leverages".
+  require, exclude, show. Use the literal verb for what happens, not a
+  metaphorical or bureaucratic one.
 - No hedging ("arguably", "essentially", "it seems", "we believe"), no
   filler ("note that", "it is easy to see", "clearly"), no em-dashes.
 - US English; in LaTeX, math in `\( \)`, not `$`.
