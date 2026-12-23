@@ -3,8 +3,10 @@
 # older than 30 days, then every store path nothing refers to any more.
 #
 # Not Home Manager's nix.gc: its launchd agent passes `options` as a single
-# argument, which nix-collect-garbage rejects, and its systemd unit can't
-# start in the chroot role.
+# argument, which nix-collect-garbage rejects:
+# https://github.com/nix-community/home-manager/issues/7211 (open 2026-12).
+# Once that is fixed, nix.gc can replace this on every role but chroot, where
+# its systemd unit can't start (/nix exists only inside nix-user-chroot).
 {
   config,
   lib,
