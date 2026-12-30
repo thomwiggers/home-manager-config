@@ -110,6 +110,15 @@ in
     done
   '';
 
+  # vim.loader caches bytecode by path, size and mtime. Store files all have
+  # the same mtime and a changed store hash keeps the size, so it would go on
+  # loading the old nix.lua below, whose plugin path gets garbage collected.
+  home.activation.nvimClearLuaCache =
+    lib.hm.dag.entryBetween [ "nvimLazySync" ] [ "linkGeneration" ]
+      ''
+        run rm -rf $VERBOSE_ARG "${config.xdg.cacheHome}/nvim/luac"
+      '';
+
   # build = false: LazyVim's build hook runs :TSUpdate, which would rebuild
   # the linked parsers.
   # nixd instead of LazyVim's nil: it completes package names from the
